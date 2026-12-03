@@ -11,6 +11,7 @@ builder.Services.AddHttpClient("upstream", c =>
 builder.Services.AddSingleton<LiveState>();
 builder.Services.AddSingleton<RouteService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RouteService>());
+builder.Services.AddSingleton<ParkedAircraft>();
 builder.Services.AddSingleton<SnapshotBuilder>();
 builder.Services.AddHostedService<AdsbPoller>();
 builder.Services.AddHostedService<FlightBoardScraper>();

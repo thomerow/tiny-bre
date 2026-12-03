@@ -35,6 +35,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f4efe4; }
   border: 4px solid transparent; border-top-color: var(--ink);
 }
 .plane-label.ground { opacity: 0.85; font-weight: 700; }
+.plane-label.parked { opacity: 0.6; font-weight: 600; box-shadow: none; border-style: dashed; }
 .plane-label.selected { background: var(--accent); }
 
 /* ---------- panels ---------- */

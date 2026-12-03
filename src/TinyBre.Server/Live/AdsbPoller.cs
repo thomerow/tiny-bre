@@ -8,7 +8,7 @@ namespace TinyBre.Server.Live;
 /// Primary source adsb.fi (opendata, max 1 request/s), fallback adsb.lol.
 /// Both return readsb-style JSON.
 /// </summary>
-public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ILogger<AdsbPoller> log) : BackgroundService
+public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ParkedAircraft parked, ILogger<AdsbPoller> log) : BackgroundService
 {
     const int RadiusNm = 30;
     static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
@@ -43,6 +43,7 @@ public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ILogger
                     using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
                     var list = Parse(doc.RootElement, src.ListProperty, src.Name);
                     state.SetAircraft(list, src.Name);
+                    parked.Observe(list);
                     if (idx != _preferred)
                     {
                         log.LogWarning("ADS-B: falling back to {Source}", src.Name);

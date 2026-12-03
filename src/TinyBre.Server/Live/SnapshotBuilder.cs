@@ -4,7 +4,7 @@ namespace TinyBre.Server.Live;
 /// Builds the /api/live snapshot from raw data: matches aircraft to flight-board
 /// entries and infers the runway in use from traffic.
 /// </summary>
-public sealed class SnapshotBuilder(LiveState state, RouteService routes)
+public sealed class SnapshotBuilder(LiveState state, RouteService routes, ParkedAircraft parked)
 {
     static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
@@ -25,6 +25,8 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes)
             Route = routes.Get(a.Callsign),
             Alt = a.Ground ? 0 : Math.Max(0, (int)Math.Round(a.Alt + qnhOffset)),
         }).ToList();
+        var liveHex = withRoutes.Select(a => a.Hex).ToHashSet();
+        withRoutes.AddRange(parked.Snapshot().Where(p => !liveHex.Contains(p.Hex)));
         var matched = Match(withRoutes, board, nowLocal);
 
         if (weather is not null)
@@ -62,7 +64,7 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes)
         }
 
         // 2) Via standard route: same airline, matching other airport, closest in time
-        foreach (var a in aircraft.Where(a => !assigned.ContainsKey(a.Hex) && a.Route is not null))
+        foreach (var a in aircraft.Where(a => !assigned.ContainsKey(a.Hex) && a.Route is not null && a.ParkedSince is null))
         {
             var iata = Airlines.ToIata(Airlines.SplitCallsign(a.Callsign)?.Prefix);
             if (iata is null) continue;
@@ -77,7 +79,7 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes)
         }
 
         // 3) Cautious heuristic: known airline and exactly one matching open entry
-        foreach (var a in aircraft.Where(a => !assigned.ContainsKey(a.Hex)))
+        foreach (var a in aircraft.Where(a => !assigned.ContainsKey(a.Hex) && a.ParkedSince is null))
         {
             var iata = Airlines.ToIata(Airlines.SplitCallsign(a.Callsign)?.Prefix);
             if (iata is null) continue;

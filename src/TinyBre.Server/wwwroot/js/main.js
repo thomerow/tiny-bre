@@ -5,7 +5,7 @@ import { loadLod2, buildOsmBuildings } from './buildings.js';
 import { Traffic } from './traffic.js';
 import { Ui } from './ui.js';
 import { sunPosition } from './sun.js';
-import { createDemo } from './demo.js';
+import { createDemo, standsFrom } from './demo.js';
 import { AirfieldLights } from './lights.js';
 
 const ORIGIN = { lat: 53.0475, lon: 8.7867 };
@@ -27,6 +27,7 @@ async function main() {
 
   const ui = new Ui(document.getElementById('ui'));
   const traffic = new Traffic(stage, airport.box, document.getElementById('labels'));
+  traffic.stands = standsFrom(airport);
   window.tinybre.traffic = traffic;
 
   traffic.onSelect = (a) => ui.setSelected(a);

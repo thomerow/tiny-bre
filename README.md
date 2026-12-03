@@ -8,6 +8,9 @@ A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the br
 - Live aircraft from ADS-B (adsb.fi, fallback adsb.lol) with procedural low-poly models and airline
   liveries, smooth dead-reckoning between updates, nav lights, beacons and strobes.
 - Live flight board scraped from bremen-airport.com and matched to aircraft.
+- Stand-place: aircraft that switch off their transponder on the apron stay visible, snapped onto
+  the nearest OSM stand, until they transmit again or another aircraft takes the spot
+  (kept in `App_Data/parked.json` across restarts).
 - Weather from the EDDW METAR; runway in use inferred from traffic (fallback: wind).
 - Simulated airfield lighting at real OSM light positions (approach lights incl. sequenced
   flashers, threshold, edge, centreline and taxiway edge lights), switched by daylight and visibility.
@@ -44,6 +47,7 @@ src/TinyBre.Server/          ASP.NET Core minimal API + static frontend
   Live/FlightBoardScraper.cs bremen-airport.com daily schedule every 3 min (AngleSharp)
   Live/MetarPoller.cs        METAR every 5 min (aviationweather.gov)
   Live/RouteService.cs       standard routes per callsign (VRS standing data via adsb.lol), cached
+  Live/ParkedAircraft.cs     keeps aircraft that went silent on their stand
   Live/SnapshotBuilder.cs    merges everything into GET /api/live, matches aircraft ↔ flights
   wwwroot/js/                three.js frontend (no build step, ES modules + import map)
 tools/TinyBre.Prep/          one-off data preparation

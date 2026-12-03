@@ -152,8 +152,9 @@ export class Ui {
     const rows = [
       [t('type'), a.desc ?? a.type],
       [t('registration'), a.reg],
+      a.parkedSince ? [t('parked'), t('parkedSince', fmt.time(new Date(a.parkedSince)))] : null,
       [t('altitude'), a.ground ? t('onGround') : `${fmt.number(a.alt)} ft`],
-      [t('speed'), a.speed != null ? `${fmt.number(a.speed)} kt` : null],
+      [t('speed'), a.speed != null && !a.parkedSince ? `${fmt.number(a.speed)} kt` : null],
       [t('heading'), a.heading != null ? `${fmt.number(a.heading)}°` : null],
       [t('vertical'), !a.ground && a.climb ? `${a.climb > 0 ? '+' : ''}${fmt.number(a.climb)} ft/min` : null],
       f ? [t('flight'), `${f.airline ?? ''} · ${t('scheduled')} ${f.sched ?? '–'}${f.est && f.est !== f.sched ? `, ${t('expected')} ${f.est}` : ''}`] : null,

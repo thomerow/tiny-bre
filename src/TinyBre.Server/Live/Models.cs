@@ -34,7 +34,8 @@ public record AircraftDto(
     FlightInfo? Flight,
     RouteInfo? Route,
     string? Livery,        // ICAO airline code used to pick the livery
-    string Source);
+    string Source,
+    long? ParkedSince = null); // Unix ms; set when the aircraft is kept after it stopped transmitting
 
 public record WeatherInfo(
     string? Raw,

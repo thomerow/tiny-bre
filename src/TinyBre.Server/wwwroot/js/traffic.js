@@ -9,6 +9,7 @@ const MARGIN = 6000;          // show aircraft this far outside the diorama (app
 const MAX_ALT_FT = 10000;     // hide high overflights
 const MIN_PIXELS = 26;        // aircraft are scaled up so they never get smaller than this on screen
 const MAX_EXTRAPOLATE_MS = 8000;
+const STAND_SNAP_M = 60;       // parked aircraft within this distance snap onto the stand
 
 /** Live aircraft layer: creates models, dead-reckons between polls, labels and picking. */
 export class Traffic {
@@ -23,6 +24,7 @@ export class Traffic {
     this.clockOffset = 0;
     this.selected = null;
     this.onSelect = null;
+    this.stands = [];
 
     const blobTex = makeBlobTexture();
     this.blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.5 });
@@ -63,7 +65,8 @@ export class Traffic {
     const spec = specFor(a.type, a.category);
     const obj = buildAircraft(spec, liveryFor(a.livery, a.hex), (c, o) => this.stage.toon(c, o));
     obj.rotation.order = 'YZX';
-    obj.add(aircraftLights(obj, this.lightMaterial));
+    obj.userData.lights = aircraftLights(obj, this.lightMaterial);
+    obj.add(obj.userData.lights);
     this.group.add(obj);
     const blob = new THREE.Mesh(this.blobGeo, this.blobMat.clone());
     blob.renderOrder = 2;
@@ -101,6 +104,12 @@ export class Traffic {
 
     for (const [hex, p] of this.planes) {
       const a = p.data;
+      if (a.parkedSince) {
+        this._placeParked(p, mpp);
+        this._label(hex, p, cam, w, h, v, GROUND_TOP);
+        continue;
+      }
+      p.obj.userData.lights.visible = true;
       const hdg = a.heading ?? p.heading;
       const speed = (a.speed ?? 0) * KT;
       const age = Math.min(Math.max(now - a.seenAt, 0), MAX_EXTRAPOLATE_MS) / 1000;
@@ -146,20 +155,54 @@ export class Traffic {
         p.blob.material.opacity = 0.45 * (1 - p.disp.alt / 1500);
       }
 
-      // HTML label above the aircraft
-      v.set(p.disp.x, y + p.spec.length * 0.35 * scale, -p.disp.y).project(cam);
-      const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
-      p.screen = { x: sx, y: sy };
-      const onScreen = v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
-      p.label.style.display = onScreen ? '' : 'none';
-      if (onScreen) {
-        p.label.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
-        const text = a.flight?.flight ?? a.callsign ?? a.reg ?? hex.toUpperCase();
-        if (p.label.textContent !== text) p.label.textContent = text;
-        p.label.classList.toggle('selected', this.selected === hex);
-        p.label.classList.toggle('ground', a.ground);
-      }
+      this._label(hex, p, cam, w, h, v, y);
     }
+  }
+
+  /** Parked aircraft: snapped onto the nearest stand (nose in), engines and lights off. */
+  _placeParked(p, mpp) {
+    const a = p.data;
+    if (!p.parkedAt || p.parkedAt.since !== a.parkedSince) {
+      let spot = { x: a.pos[0], y: a.pos[1], heading: a.heading ?? 0 };
+      let best = STAND_SNAP_M;
+      for (const s of this.stands) {
+        const d = Math.hypot(s.x - a.pos[0], s.y - a.pos[1]);
+        if (d < best) { best = d; spot = s; }
+      }
+      p.parkedAt = { since: a.parkedSince, ...spot };
+    }
+    const s = p.parkedAt;
+    const scale = Math.max(1, (MIN_PIXELS * mpp) / p.spec.length);
+    p.disp = { x: s.x, y: s.y, alt: 0 };
+    p.heading = p.lastHeading = s.heading;
+    p.bank = 0;
+    p.obj.position.set(s.x, GROUND_TOP, -s.y);
+    p.obj.rotation.set(0, THREE.MathUtils.degToRad(90 - s.heading), 0);
+    p.obj.scale.setScalar(scale);
+    const ud = p.obj.userData;
+    if (ud.gear) ud.gear.visible = true;
+    ud.lights.visible = false;
+    p.blob.visible = false;
+  }
+
+  /** Positions the HTML label above the aircraft (y = model base height in world units). */
+  _label(hex, p, cam, w, h, v, y) {
+    const a = p.data;
+    v.set(p.disp.x, y + p.spec.length * 0.35 * p.obj.scale.x, -p.disp.y).project(cam);
+    const sx = (v.x * 0.5 + 0.5) * w, sy = (-v.y * 0.5 + 0.5) * h;
+    p.screen = { x: sx, y: sy };
+    const onScreen = v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1;
+    p.label.style.display = onScreen ? '' : 'none';
+    if (!onScreen) return;
+    p.label.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
+    // parked: the inbound callsign is stale, the registration says more
+    const text = a.parkedSince
+      ? a.flight?.flight ?? a.reg ?? a.callsign ?? hex.toUpperCase()
+      : a.flight?.flight ?? a.callsign ?? a.reg ?? hex.toUpperCase();
+    if (p.label.textContent !== text) p.label.textContent = text;
+    p.label.classList.toggle('selected', this.selected === hex);
+    p.label.classList.toggle('ground', a.ground);
+    p.label.classList.toggle('parked', !!a.parkedSince);
   }
 
   /** Picks the aircraft closest to a screen point (within a finger-sized radius). */
