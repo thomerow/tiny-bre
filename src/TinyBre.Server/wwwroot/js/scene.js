@@ -6,6 +6,8 @@ import { LIGHT_LAYER } from './lights.js';
  * Renderer, oblique orthographic camera with map-style controls, toon lighting and
  * a screen-space ink outline pass (edges from depth and normal discontinuities).
  */
+const GESTURE_DECIDE_PX = 10; // two-finger movement before deciding between tilt and rotate/zoom
+
 export class Stage {
   constructor(container, box) {
     this.container = container;
@@ -237,7 +239,7 @@ export class Stage {
     const el = this.renderer.domElement;
     el.style.touchAction = 'none';
     const pointers = new Map();
-    let mode = null, last = null, pinch = null;
+    let mode = null, last = null, pinch = null, twoStart = null;
 
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => {
@@ -253,8 +255,9 @@ export class Stage {
         mode = e.button === 2 || e.ctrlKey || e.shiftKey ? 'rotate' : 'pan';
         last = { x: e.clientX, y: e.clientY, ground: this.groundAt(e.clientX, e.clientY) };
       } else if (pointers.size === 2) {
-        mode = 'pinch';
-        pinch = this._pinchState(pointers);
+        // decided after the first few pixels of movement: 'tilt' or 'pinch'
+        mode = 'two';
+        pinch = twoStart = this._pinchState(pointers);
       }
     });
 
@@ -270,6 +273,23 @@ export class Stage {
         this.view.tilt = THREE.MathUtils.clamp(this.view.tilt + (e.clientY - last.y) * 0.2, 20, 80);
         last = { x: e.clientX, y: e.clientY };
         this._applyView();
+      } else if (mode === 'two' && pointers.size === 2) {
+        // Two fingers side by side moving up/down together → tilt (as in map apps);
+        // anything else → rotate/zoom/pan.
+        const p = this._pinchState(pointers);
+        const dax = p.ax - twoStart.ax, day = p.ay - twoStart.ay, dbx = p.bx - twoStart.bx, dby = p.by - twoStart.by;
+        if (Math.max(Math.hypot(dax, day), Math.hypot(dbx, dby)) < GESTURE_DECIDE_PX) return;
+        const sideBySide = Math.abs(p.by - p.ay) < Math.abs(p.bx - p.ax);
+        const vertical = Math.abs(day) > 1.5 * Math.abs(dax) && Math.abs(dby) > 1.5 * Math.abs(dbx);
+        mode = sideBySide && vertical && Math.sign(day) === Math.sign(dby) ? 'tilt' : 'pinch';
+        // continue from the start state, so the first pixels are not lost
+      }
+      if (mode === 'tilt' && pointers.size === 2) {
+        const p = this._pinchState(pointers);
+        // swipe up → flatter, more oblique view; down → more top-down (same as desktop right-drag)
+        this.view.tilt = THREE.MathUtils.clamp(this.view.tilt + (p.cy - pinch.cy) * 0.25, 20, 80);
+        this._applyView();
+        pinch = p;
       } else if (mode === 'pinch' && pointers.size === 2) {
         // Two fingers: rotate, zoom and pan at once, like moving a sheet of paper. Measured on
         // the ground (the view is tilted, so screen angles would be distorted): the ground
@@ -303,7 +323,11 @@ export class Stage {
         const moved = Math.hypot(e.clientX - this._downAt.x, e.clientY - this._downAt.y);
         if (moved < 6 && performance.now() - this._downAt.t < 400) this.onTap?.(e.clientX, e.clientY);
       }
-      if (pointers.size === 1) {
+      if (pointers.size === 2) {
+        // third finger lifted: back to a fresh two-finger gesture
+        mode = 'two';
+        pinch = twoStart = this._pinchState(pointers);
+      } else if (pointers.size === 1) {
         const [p] = pointers.values();
         mode = 'pan';
         last = { x: p.x, y: p.y, ground: this.groundAt(p.x, p.y) };
