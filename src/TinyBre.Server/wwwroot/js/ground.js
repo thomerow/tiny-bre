@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { FlatBuilder, pointInRing, ringArea } from './meshbuilder.js';
-import { AREA_STYLE, LINE_STYLE, LAYER_HEIGHT, MARKING_WHITE, MARKING_YELLOW, SOIL, SOIL_DARK, shade } from './style.js';
+import { AREA_STYLE, LINE_STYLE, LAYER_HEIGHT, SUBLAYER_HEIGHT, MARKING_WHITE, MARKING_YELLOW, SOIL, SOIL_DARK, shade } from './style.js';
 
 const LINE_LAYER_BASE = 9;      // line layers sit above all area layers
 const MARKING_LAYER = 20;
 const OUTLINE_FACTOR = 0.78;    // area outline = fill colour darkened by this factor
+const MAX_NESTING = 3;          // sublayers per layer: 0…3 × SUBLAYER_HEIGHT (+ outline) stays below the next layer
+const LAYER_TOP = 0.09;         // offset for things that must cover every sublayer of a layer
 
 /** Builds the static ground (areas, roads, markings, trees, diorama base) from airport.json. */
 export function buildGround(data, toonMaterial) {
@@ -22,15 +24,17 @@ export function buildGround(data, toonMaterial) {
     .filter((a) => AREA_STYLE[a.k])
     .map((a) => ({ ...a, size: Math.abs(ringArea(a.r[0])) }))
     .sort((a, b) => AREA_STYLE[a.k].layer - AREA_STYLE[b.k].layer || b.size - a.size);
+  assignNesting(areas);
 
   for (const a of areas) {
     const style = AREA_STYLE[a.k];
+    const h = lh(style.layer) + a.nest * SUBLAYER_HEIGHT;
     const { outers, holes } = splitRings(a.r);
     for (const outer of outers) {
-      const own = holes.filter((h) => pointInRing(h[0], h[1], outer));
-      fb.polygon(outer, own, lh(style.layer), style.color);
+      const own = holes.filter((hole) => pointInRing(hole[0], hole[1], outer));
+      fb.polygon(outer, own, h, style.color);
       // comic outline along the edge (slightly inset so neighbours don't double up)
-      if (a.size > 200) fb.line([...outer, outer[0], outer[1]], 1.4, lh(style.layer) + 0.02, shade(style.color, OUTLINE_FACTOR), { caps: false });
+      if (a.size > 200) fb.line([...outer, outer[0], outer[1]], 1.4, h + SUBLAYER_HEIGHT / 2, shade(style.color, OUTLINE_FACTOR), { caps: false });
     }
   }
 
@@ -41,7 +45,7 @@ export function buildGround(data, toonMaterial) {
   // casings first so every road fill sits on top of every casing (clean junctions).
   // Minor roads ("under") are drawn below apron/taxiway areas: airside service roads
   // on the apron are just paint there, and the paved area should win.
-  const baseOf = (s) => (s.under ? lh(5) + 0.01 : lh(LINE_LAYER_BASE));
+  const baseOf = (s) => (s.under ? lh(5) + LAYER_TOP - 0.01 : lh(LINE_LAYER_BASE));
   for (const l of lines) {
     const s = LINE_STYLE[l.k];
     if (s.casing) fb.line(l.p, l.w + 2.2, baseOf(s), s.casing);
@@ -49,7 +53,7 @@ export function buildGround(data, toonMaterial) {
   for (const l of lines) {
     const s = LINE_STYLE[l.k];
     const w = Math.max(l.w, s.minWidth ?? 0);
-    const h = s.under ? lh(5) + 0.025 : lh(LINE_LAYER_BASE + 1) + (s.layer - LINE_LAYER_BASE) * 0.01;
+    const h = s.under ? lh(5) + LAYER_TOP : lh(LINE_LAYER_BASE + 1) + (s.layer - LINE_LAYER_BASE) * 0.01;
     if (l.k === 'rail') {
       fb.line(l.p, w, h, s.color);
       fb.dashed(l.p, w * 0.45, 2.5, 2.5, h + 0.005, s.ties);
@@ -57,9 +61,9 @@ export function buildGround(data, toonMaterial) {
       fb.line(l.p, w, h, shade(s.color, 0.8));
       fb.line(l.p, w * 0.5, h + 0.005, s.color);
     } else if (l.k === 'taxiway' || l.k === 'taxilane') {
-      fb.line(l.p, w, lh(7) + 0.01, s.color); // same height as taxiway areas
+      fb.line(l.p, w, lh(7) + LAYER_TOP, s.color); // on top of taxiway areas
     } else if (l.k === 'runway' || l.k === 'stopway') {
-      fb.line(l.p, w, lh(8) + 0.01, s.color, { caps: false });
+      fb.line(l.p, w, lh(8) + LAYER_TOP, s.color, { caps: false });
     } else {
       fb.line(l.p, w, h, s.color);
     }
@@ -193,6 +197,59 @@ function dioramaBase([minX, minY, maxX, maxY]) {
   mesh.position.set((minX + maxX) / 2, -depth / 2 - 0.05, -(minY + maxY) / 2);
   mesh.name = 'diorama-base';
   return mesh;
+}
+
+/**
+ * Overlapping areas of the same layer (pitch inside a sports centre, commercial on farmland)
+ * would sit at exactly the same height and z-fight. Each area gets a nesting level one above
+ * the highest larger same-layer area it overlaps (areas arrive sorted larger first).
+ */
+function assignNesting(areas) {
+  for (const a of areas) {
+    const r = a.r[0];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < r.length; i += 2) {
+      x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]);
+      y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]);
+    }
+    a.bbox = [x0, y0, x1, y1];
+    a.nest = 0;
+  }
+  for (let i = 0; i < areas.length; i++) {
+    const a = areas[i], layer = AREA_STYLE[a.k].layer;
+    for (let j = i - 1; j >= 0; j--) {
+      const b = areas[j];
+      if (AREA_STYLE[b.k].layer !== layer) break; // sorted by layer
+      if (b.nest < a.nest) continue;              // cannot raise a any further
+      if (!bboxOverlap(a.bbox, b.bbox) || !ringsOverlap(a.r[0], b.r[0])) continue;
+      a.nest = Math.min(MAX_NESTING, b.nest + 1);
+    }
+  }
+}
+
+function bboxOverlap(a, b) {
+  return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+}
+
+/**
+ * Cheap overlap test: some vertex of one ring lies inside the other. Vertices shared by both
+ * rings (neighbouring areas glued along a common OSM border) are ignored, since a point on the
+ * boundary gives an arbitrary inside/outside answer.
+ */
+function ringsOverlap(r1, r2) {
+  const key = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
+  const shared = new Set();
+  for (let i = 0; i < r1.length; i += 2) shared.add(key(r1[i], r1[i + 1]));
+  const common = new Set();
+  for (let i = 0; i < r2.length; i += 2) { const k = key(r2[i], r2[i + 1]); if (shared.has(k)) common.add(k); }
+  const test = (from, into) => {
+    for (let i = 0; i < from.length; i += 2) {
+      if (common.has(key(from[i], from[i + 1]))) continue;
+      if (pointInRing(from[i], from[i + 1], into)) return true;
+    }
+    return false;
+  };
+  return test(r1, r2) || test(r2, r1);
 }
 
 /** Lollipop trees: OSM single trees plus a jittered scatter inside forests and parks. */

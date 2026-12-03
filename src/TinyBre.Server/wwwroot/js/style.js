@@ -69,8 +69,10 @@ export const BUILDING_COLORS = {
   unknown:     [0xede5da, 0xb0a69c],
 };
 
-// Each ground layer gets its own small height offset (metres) to avoid z-fighting
-export const LAYER_HEIGHT = 0.04;
+// Each ground layer gets its own small height offset (metres) to avoid z-fighting.
+// Within a layer, overlapping areas are stacked further in SUBLAYER_HEIGHT steps (see ground.js).
+export const LAYER_HEIGHT = 0.1;
+export const SUBLAYER_HEIGHT = 0.02;
 export const GROUND_TOP = 21 * LAYER_HEIGHT; // highest ground layer (markings); vehicles stand on this
 
 export function shade(hex, f) {
