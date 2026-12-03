@@ -84,16 +84,35 @@ The server is a single ASP.NET Core application that serves the frontend and the
 upstream sources are polled once by the server, no matter how many people are watching, so the
 load on them does not grow with the number of visitors.
 
-```sh
-# on a machine with the .NET 10 SDK: generate the data, then publish (wwwroot/data is included)
-dotnet run --project tools/TinyBre.Prep -- all
-dotnet publish src/TinyBre.Server -c Release -o publish
+The geodata is not part of the repository, so it has to be generated before publishing.
+`publish.ps1` (PowerShell 7 or Windows PowerShell) does both in one go and puts everything the
+server needs into one folder:
 
-# on the server (ASP.NET Core 10 runtime): copy the publish folder and start it
+```powershell
+./publish.ps1                         # prep tool + dotnet publish → ./publish
+./publish.ps1 -SkipPrep               # reuse the geodata already in wwwroot/data
+./publish.ps1 -RefreshOsm             # query Overpass again instead of using the cached download
+./publish.ps1 -Runtime linux-x64      # self-contained build, no .NET runtime needed on the server
+./publish.ps1 -Output C:\deploy\tiny-bre
+```
+
+The same by hand:
+
+```sh
+dotnet run --project tools/TinyBre.Prep -- all
+dotnet publish src/TinyBre.Server -c Release -o publish   # wwwroot/data is included
+```
+
+Copy the folder to the server and start it there (framework-dependent builds need the
+ASP.NET Core 10 runtime):
+
+```sh
 ASPNETCORE_URLS=http://127.0.0.1:5024 TinyBre__Contact=https://example.org dotnet TinyBre.Server.dll
 ```
 
-- The process needs write access to `App_Data/` next to the application (parked aircraft).
+- The process needs write access to `App_Data/` next to the application (parked aircraft). The
+  publish output has no `App_Data`; when updating, copy the new files over the old ones so that
+  it is kept.
 - Put a reverse proxy with TLS in front of it (nginx, Caddy, IIS…); plain HTTP forwarding of `/`
   is all it needs, there are no WebSockets.
 - Example systemd unit:
