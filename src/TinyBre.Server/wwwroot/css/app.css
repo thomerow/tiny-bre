@@ -136,6 +136,8 @@ ul.credits span { color: var(--muted); }
 ul.credits a { color: var(--ink); text-align: right; }
 
 footer { border-top: 2px dashed #d9d0c4; padding-top: 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+footer .credit { margin-left: auto; color: var(--muted); }
+footer .credit a { color: var(--ink); font-weight: 700; }
 button.link { all: unset; cursor: pointer; font-weight: 800; padding: 0 4px; border-radius: 4px; }
 button.link.active { background: var(--accent); }
 

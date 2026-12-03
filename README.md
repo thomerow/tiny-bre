@@ -86,4 +86,6 @@ All geometry uses a local metric frame centred on the EDDW reference point (x ea
 - **Lighting state:** no public real-time source exists; it is simulated from sun elevation,
   visibility/ceiling and the runway in use.
 
+Created by [Thorsten Kummerow](https://github.com/thomerow).
+
 This is an unofficial hobby project, not affiliated with Flughafen Bremen GmbH or DFS. Not for navigation.

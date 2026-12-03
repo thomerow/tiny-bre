@@ -127,6 +127,7 @@ export class Ui {
       <footer>
         <span>${esc(t('language'))}:</span>
         ${LOCALES.map((l) => `<button class="link ${l === getLocale() ? 'active' : ''}" data-action="locale" data-value="${l}">${l.slice(0, 2).toUpperCase()}</button>`).join(' ')}
+        <span class="credit">${esc(t('createdBy'))} <a href="https://github.com/thomerow" target="_blank" rel="noopener">Thorsten Kummerow</a></span>
       </footer>`;
   }
 
