@@ -62,6 +62,7 @@ async function main() {
     ...(lampLayers ? Object.fromEntries(['pole', 'glow', 'pool'].map((k) => [k, lampLayers.includes(k)])) : {}),
     ...(lampParams.get('lampColor') ? { color: lampParams.get('lampColor') } : {}),
     ...(lampParams.get('lampGlow') === 'strong' ? { glowScale: 2 } : {}),
+    deckAt: ground.userData.deckAt,
   });
   streetLights.lightTrees(ground.userData.trees);
   window.tinybre.streetLights = streetLights;

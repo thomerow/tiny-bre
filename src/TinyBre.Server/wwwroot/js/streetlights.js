@@ -37,7 +37,7 @@ export class StreetLights {
       pole: true, glow: true, pool: true, color: 'led', glowScale: 1,
       ...options,
     };
-    this.lamps = placeLamps(airport, surfaceAt);
+    this.lamps = placeLamps(airport, surfaceAt, this.opt.deckAt);
     this.group = new THREE.Group();
     this.group.name = 'street-lights';
     stage.scene.add(this.group);
@@ -115,6 +115,38 @@ export class StreetLights {
       mesh.setMatrixAt(i, m.compose(p, q, s));
       mesh.setColorAt(i, colors[i]);
     });
+    // pools on bridges end at the deck edges instead of hanging in the air beside the bridge:
+    // per lamp the across-road direction and the deck's extent along it, from the luminaire
+    const clip = new Float32Array(this.lamps.length * 4);
+    this.lamps.forEach((l, i) => clip.set(l.clip ?? [1, 0, -1e4, 1e4], 4 * i));
+    geo.setAttribute('poolClip', new THREE.InstancedBufferAttribute(clip, 4));
+    this.poolMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          attribute vec4 poolClip;
+          varying float vPoolLat;
+          flat varying vec2 vPoolSpan;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          {
+            mat4 im = modelMatrix * instanceMatrix;
+            vec3 wp = (im * vec4(transformed, 1.0)).xyz, c = (im * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            vPoolLat = dot(wp.xz - c.xz, poolClip.xy);
+            vPoolSpan = poolClip.zw;
+          }`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying float vPoolLat;
+          flat varying vec2 vPoolSpan;`)
+        .replace('#include <opaque_fragment>', `{
+            float aa = fwidth(vPoolLat);
+            float keep = smoothstep(vPoolSpan.x - aa, vPoolSpan.x + aa, vPoolLat)
+                       * (1.0 - smoothstep(vPoolSpan.y - aa, vPoolSpan.y + aa, vPoolLat));
+            if (keep <= 0.0) discard;
+            outgoingLight *= keep;
+          }
+          #include <opaque_fragment>`);
+    };
+    this.poolMat.customProgramCacheKey = () => 'street-light-pool';
     mesh.renderOrder = 3;
     mesh.frustumCulled = false;
     mesh.layers.set(LIGHT_LAYER); // no ink edges
@@ -237,7 +269,7 @@ function addLampLight(material, uniforms) {
 }
 
 /** Lamp positions along lit ways: { x, y (mast), hx, hy (luminaire), base, ground, height, arm, pool, style }. */
-function placeLamps({ lines, areas, box }, surfaceAt) {
+function placeLamps({ lines, areas, box }, surfaceAt, deckAt) {
   const lamps = [];
   const airside = airsideTest(areas, lines);
   const grid = new Map(), CELL = MIN_GAP;
@@ -278,12 +310,39 @@ function placeLamps({ lines, areas, box }, surfaceAt) {
         const arm = Math.min(spec.arm, off);
         const hx = x - nx * arm * side, hy = y - ny * arm * side;
         const ground = surfaceAt(cx, cy, l.k); // on bridges: the deck
-        add({ x, y, hx, hy, base: ground, ground, height: spec.height, arm, pool: spec.pool, style: spec.style });
+        let clip = null;
+        if (deckAt?.(cx, cy, [l.k]) != null) {
+          // the pool is cut at the deck edges: across-road direction in world xz (z = -y) and
+          // the deck's extent along it, relative to the luminaire
+          const [lo, hi] = deckSpan(deckAt, cx, cy, nx, ny, ground);
+          const lum = (off - arm) * side;
+          clip = [nx, -ny, lo - lum, hi - lum];
+        }
+        add({ x, y, hx, hy, base: ground, ground, height: spec.height, arm, pool: spec.pool, style: spec.style, clip });
       }
       carry = ((carry - len) % spec.spacing + spec.spacing) % spec.spacing;
     }
   }
   return lamps;
+}
+
+/**
+ * Extent of the bridge deck across a road at (x, y): the distances along (nx, ny) to the deck
+ * edges on both sides, as [negative, positive]. Neighbouring decks at the same height (separate
+ * carriageways, sidewalks; the gaps between them are filled) count as one deck.
+ */
+function deckSpan(deckAt, x, y, nx, ny, h) {
+  const STEP = 0.25, MAX = 40, GAP = 12;
+  const on = (t) => {
+    const d = deckAt(x + nx * t, y + ny * t, null);
+    return d != null && Math.abs(d - h) < 1.5;
+  };
+  const edge = (dir) => {
+    let last = 0;
+    for (let t = STEP; t <= MAX && t - last <= GAP; t += STEP) if (on(dir * t)) last = t;
+    return dir * (last + STEP / 2);
+  };
+  return [edge(-1), edge(1)];
 }
 
 /**

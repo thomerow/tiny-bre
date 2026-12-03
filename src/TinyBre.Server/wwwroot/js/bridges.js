@@ -297,6 +297,7 @@ function fillGaps(flat, geo) {
  * (x, y, kinds) → height of the deck surface of a bridge of one of the given kinds at that
  * point, or null if there is none (used to run trams over their viaducts).
  */
+/** (x, y, kinds) → deck height at the point for bridges of these line kinds (null: any), else null. */
 function deckHeightLookup(paths) {
   const CELL = 30, grid = new Map();
   for (const path of paths) {
@@ -314,7 +315,7 @@ function deckHeightLookup(paths) {
     for (let i = cx - 1; i <= cx + 1; i++)
       for (let j = cy - 1; j <= cy + 1; j++)
         for (const [path, a, b] of grid.get(`${i},${j}`) ?? []) {
-          if (!kinds.includes(path.l.k)) continue;
+          if (kinds && !kinds.includes(path.l.k)) continue;
           const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1;
           const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2));
           const d = Math.hypot(x - a.x - dx * t, y - a.y - dy * t);

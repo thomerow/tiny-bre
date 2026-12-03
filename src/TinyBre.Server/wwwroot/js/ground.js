@@ -133,6 +133,8 @@ export function buildGround(data, toonMaterial) {
   group.add(bridgeGroup);
   // height of a line kind's surface at a point, on bridges included (for vehicles on tracks)
   group.userData.surfaceAt = (x, y, kind) => bridgeGroup.userData.deckAt?.(x, y, [kind]) ?? fillHeight(kind);
+  // deck height at a point (any bridge with kinds = null), or null off the bridges
+  group.userData.deckAt = (x, y, kinds = null) => bridgeGroup.userData.deckAt?.(x, y, kinds) ?? null;
 
   // --- diorama base -----------------------------------------------------------------
   group.add(dioramaBase(data.box));
