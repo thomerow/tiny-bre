@@ -25,4 +25,26 @@ public sealed class FootprintIndex
     public bool Covers(P2 p) =>
         _grid.TryGetValue(((int)Math.Floor(p.X / Cell), (int)Math.Floor(p.Y / Cell)), out var list)
         && list.Any(f => Geometry.PointInRing(p, f));
+
+    /// <summary>
+    /// Share (0…1) of a polygon's area that lies inside indexed footprints, estimated on a
+    /// sample grid (~100 samples). Robust for courtyard blocks, whose centroid lies in the yard.
+    /// </summary>
+    public double CoveredShare(List<P2> ring)
+    {
+        double x0 = ring.Min(p => p.X), x1 = ring.Max(p => p.X), y0 = ring.Min(p => p.Y), y1 = ring.Max(p => p.Y);
+        var step = Math.Max(1.0, Math.Sqrt((x1 - x0) * (y1 - y0) / 100));
+        int inside = 0, covered = 0;
+        for (var x = x0 + step / 2; x < x1; x += step)
+            for (var y = y0 + step / 2; y < y1; y += step)
+            {
+                var p = new P2(x, y);
+                if (!Geometry.PointInRing(p, ring)) continue;
+                inside++;
+                if (Covers(p)) covered++;
+            }
+        if (inside == 0) // tiny or sliver polygon: fall back to its vertex average
+            return Covers(new P2(ring.Average(p => p.X), ring.Average(p => p.Y))) ? 1 : 0;
+        return (double)covered / inside;
+    }
 }

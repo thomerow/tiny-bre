@@ -33,17 +33,16 @@ async Task RunAllAsync(bool refreshOsm)
     var osmPath = await Osm.FetchAsync(http, cache, refreshOsm);
     var (areas, lines, points, buildings) = Osm.Parse(osmPath);
 
-    // Keep OSM buildings only where LoD2 has nothing (Lower Saxony south/west of the airport)
+    // Keep OSM buildings only where LoD2 has nothing (Lower Saxony south/west of the airport).
+    // Area share rather than a centroid test: a courtyard block's centroid lies in the yard.
     var index = new FootprintIndex(lod2.Footprints);
-    var fallback = buildings.Where(b => !index.Covers(Centroid(b.Ring))).ToList();
+    var fallback = buildings.Where(b => index.CoveredShare(b.Ring) < 0.2).ToList();
     Console.WriteLine($"  {areas.Count} areas, {lines.Count} lines, {points.Count} points, {fallback.Count}/{buildings.Count} OSM fallback buildings");
     Osm.Write(outDir, areas, lines, points, fallback);
 
     foreach (var f in new[] { "airport.json", "buildings.bin", "buildings.json" })
         Console.WriteLine($"  {f}: {new FileInfo(Path.Combine(outDir, f)).Length / 1e6:F1} MB");
 }
-
-static P2 Centroid(List<P2> ring) => new(ring.Average(p => p.X), ring.Average(p => p.Y));
 
 static string FindRepoRoot()
 {

@@ -166,6 +166,7 @@ button.link.active { background: var(--accent); }
   box-shadow: var(--panel-shadow);
   animation: loading-bob 1.4s ease-in-out infinite;
 }
+.loading-title { margin: 6px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.01em; color: var(--ink); min-height: 1.2em; }
 .loading-text { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 1.3em; }
 @keyframes loading-bob {
   0%, 100% { transform: translateY(0) rotate(-8deg); }

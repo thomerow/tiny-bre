@@ -14,6 +14,7 @@ const POLL_MS = 2000;
 
 async function main() {
   const loading = document.getElementById('loading');
+  loading.querySelector('.loading-title').textContent = t('welcome');
   loading.querySelector('.loading-text').textContent = t('loading');
   const airport = await fetch('data/airport.json').then((r) => r.json());
   const stage = new Stage(document.getElementById('view'), airport.box);
