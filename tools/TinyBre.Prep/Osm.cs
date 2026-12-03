@@ -363,7 +363,7 @@ public static class Osm
             return a;
         }
         string[] keepTags = ["ref", "name", "surface", "aeroway", "highway", "bridge", "tunnel", "layer", "building", "operator",
-            "navigationaid", "light:colour", "light:direction", "oneway", "lanes"];
+            "navigationaid", "light:colour", "light:direction", "oneway", "lanes", "lit"];
         JsonObject Tags(Dictionary<string, string> t)
         {
             var o = new JsonObject();

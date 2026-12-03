@@ -11,6 +11,7 @@ import { createDemo, standsFrom } from './demo.js';
 import { AirfieldLights } from './lights.js';
 import { LightingSchedule } from './lighting.js';
 import { makeBuildingMaterial, windowShares } from './windows.js';
+import { StreetLights } from './streetlights.js';
 import { t } from './i18n.js';
 
 const ORIGIN = { lat: 53.0475, lon: 8.7867 };
@@ -52,6 +53,16 @@ async function main() {
   const traffic = new Traffic(stage, airport.box, document.getElementById('labels'));
   traffic.stands = standsFrom(airport);
   window.tinybre.traffic = traffic;
+
+  // street lights; ?lamps=pole,glow,pool picks the layers, ?lampColor=led|sodium|mixed the colour
+  const lampParams = new URLSearchParams(location.search);
+  const lampLayers = lampParams.get('lamps')?.split(',');
+  const streetLights = new StreetLights(stage, airport, ground.userData.surfaceAt, {
+    ...(lampLayers ? Object.fromEntries(['pole', 'glow', 'pool'].map((k) => [k, lampLayers.includes(k)])) : {}),
+    ...(lampParams.get('lampColor') ? { color: lampParams.get('lampColor') } : {}),
+    ...(lampParams.get('lampGlow') === 'strong' ? { glowScale: 2 } : {}),
+  });
+  window.tinybre.streetLights = streetLights;
 
   const trams = new Trams(stage, airport, document.getElementById('labels'), ground.userData.surfaceAt);
   window.tinybre.trams = trams;
@@ -133,6 +144,7 @@ async function main() {
     lighting.on += Math.sign(lighting.target - lighting.on) * Math.min(Math.abs(lighting.target - lighting.on), dt * 0.5);
     airfieldLights.update(now / 1000, { on: lighting.on, level: lighting.level, rabbit: lighting.rabbit, runway: env.runway, viewHeight: stage.view.height });
     traffic.updateLights(now / 1000, env.night);
+    streetLights.update(1 - THREE.MathUtils.smoothstep(env.sunElev, -3, 1), stage.view.height); // twilight sensor
     stage.render();
     compass.update();
     requestAnimationFrame(frame);
