@@ -27,6 +27,10 @@ dotnet run --project tools/TinyBre.Prep -- all        # "refresh" re-queries Ove
 # 2. Start the server
 dotnet run --project src/TinyBre.Server --launch-profile http
 # → http://localhost:5024
+
+# …or reachable from other devices in the local network (phone, tablet)
+dotnet run --project src/TinyBre.Server --launch-profile lan
+# → http://<PC-IP>:5024 (Windows asks for a firewall exception on first start; allow "Private")
 ```
 
 Development switches (query string):
