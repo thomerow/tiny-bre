@@ -19,6 +19,9 @@ A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the br
   dimmed in a clear dark night, sequenced flashers only in poor visibility, and in the quiet night
   hours (23:30–05:30) only switched on for approaching, departing or taxiing traffic or a flight due
   on the board.
+- Lit windows at dusk and at night: a window grid per building category (houses warm, offices and
+  public buildings cool white, the terminal mostly lit while the airport operates), with the share
+  of lit windows following the time of day. Preview with `?sun=-15&clock=22:30`.
 - UI localized in de-DE and en-US.
 
 ## Running

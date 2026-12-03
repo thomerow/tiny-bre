@@ -10,6 +10,7 @@ import { sunPosition } from './sun.js';
 import { createDemo, standsFrom } from './demo.js';
 import { AirfieldLights } from './lights.js';
 import { LightingSchedule } from './lighting.js';
+import { makeBuildingMaterial, windowShares } from './windows.js';
 import { t } from './i18n.js';
 
 const ORIGIN = { lat: 53.0475, lon: 8.7867 };
@@ -23,7 +24,7 @@ async function main() {
   const stage = new Stage(document.getElementById('view'), airport.box);
   window.tinybre = { stage }; // handy for debugging in the console
 
-  const toonVertex = stage.toon(0xffffff, { vertexColors: true });
+  const toonVertex = makeBuildingMaterial(stage); // buildings: toon with lit windows at night
   const ground = buildGround(airport, (c, o) => stage.toon(c, o));
   stage.scene.add(ground);
   stage.scene.add(buildOsmBuildings(airport.buildings, toonVertex));
@@ -126,6 +127,8 @@ async function main() {
     if (now - (lighting.checked ?? -Infinity) > 1000) {
       const ls = schedule.state(lastSnap, env);
       Object.assign(lighting, { target: ls.on, level: ls.level, rabbit: ls.rabbit, quiet: ls.quiet, checked: now });
+      const clock = clockOverride ?? berlinMinutes(new Date());
+      toonVertex.userData.windows.update(1 - THREE.MathUtils.smoothstep(env.sunElev, -6, 3), windowShares(clock, ls.quiet));
     }
     lighting.on += Math.sign(lighting.target - lighting.on) * Math.min(Math.abs(lighting.target - lighting.on), dt * 0.5);
     airfieldLights.update(now / 1000, { on: lighting.on, level: lighting.level, rabbit: lighting.rabbit, runway: env.runway, viewHeight: stage.view.height });
@@ -136,6 +139,19 @@ async function main() {
   }
   requestAnimationFrame(frame);
 }
+
+/** Local time in Bremen as minutes of the day. */
+function berlinMinutes(d) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).format(d).split(':');
+  return +h * 60 + +m;
+}
+
+/** ?clock=22:30 previews the window lighting at another time of day (with ?sun=-10 for darkness). */
+const clockOverride = (() => {
+  const v = new URLSearchParams(location.search).get('clock');
+  const m = v && /^(\d{1,2}):(\d{2})$/.exec(v);
+  return m ? +m[1] * 60 + +m[2] : null;
+})();
 
 /** 0…1: airfield lighting is also switched on in poor visibility or low ceilings. */
 function lowVisibility(w) {
