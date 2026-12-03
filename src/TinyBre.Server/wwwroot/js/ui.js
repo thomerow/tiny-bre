@@ -1,5 +1,6 @@
 import { LOCALES, boardStatus, fmt, getLocale, setLocale, t } from './i18n.js';
 
+const DRAWER_KEY = 'tinybre.panel';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Side panel (board, weather, credits) and the aircraft detail card. */
@@ -13,6 +14,16 @@ export class Ui {
     this.onFlightClick = null;
     this.onClose = null;
     this.lastOk = 0;
+
+    // slide-out drawer; the state survives reloads
+    this.drawer = root.querySelector('.drawer');
+    this.handle = root.querySelector('.drawer-handle');
+    this.drawer.classList.toggle('collapsed', localStorage.getItem(DRAWER_KEY) === 'collapsed');
+    this.handle.addEventListener('click', () => {
+      const collapsed = this.drawer.classList.toggle('collapsed');
+      localStorage.setItem(DRAWER_KEY, collapsed ? 'collapsed' : 'open');
+      this.renderHandle();
+    });
 
     root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-action]');
@@ -40,7 +51,15 @@ export class Ui {
 
   render() {
     this.root.querySelector('.panel').innerHTML = this.panelHtml();
+    this.renderHandle();
     this.renderCard();
+  }
+
+  renderHandle() {
+    const label = t(this.drawer.classList.contains('collapsed') ? 'showPanel' : 'hidePanel');
+    this.handle.setAttribute('aria-label', label);
+    this.handle.title = label;
+    this.handle.setAttribute('aria-expanded', String(!this.drawer.classList.contains('collapsed')));
   }
 
   renderCard() {
