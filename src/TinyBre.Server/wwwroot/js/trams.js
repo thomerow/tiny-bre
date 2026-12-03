@@ -10,7 +10,7 @@ const POLL_MS = 30000;
 const CAR_LENS = [12.2, 10.6, 12.2], CAR_GAP = 0.7;
 const WIDTH = 3.0, HEIGHT = 3.5;        // a bit wider than real (2.65 m) so trams read at a distance
 const COLORS = {
-  body: 0xdcd7d0, cab: 0xd7262e, skirt: 0x3b3f46, glass: 0x252c36, roof: 0x8d9098, roofBox: 0x5d6168,
+  body: 0xdcd7d0, cab: 0xd7262e, skirt: 0x6b6f76, gear: 0x34373d, glass: 0x252c36, roof: 0xb7b6b8, roofBox: 0x6d7178,
   bellows: 0x34373d, light: 0xfff6c8, display: 0xffb020, pole: 0x6e737b,
 };
 const SHOW_BEFORE_DEP = 60000;          // waiting at the first stop of the data window
@@ -308,7 +308,7 @@ function carGeometry(len, kind) {
   const L = len / 2, W = WIDTH / 2;
   const floor = 0.35, skirtTop = 0.95, winLow = 1.45, winTop = 2.55, roofTop = 3.15;
   // running gear, skirt, body, window band, roof
-  b.box(len * 0.92, floor, WIDTH * 0.8, 0, floor / 2, 0, COLORS.skirt);
+  b.box(len * 0.92, floor, WIDTH * 0.8, 0, floor / 2, 0, COLORS.gear);
   b.box(len, skirtTop - floor, WIDTH, 0, (floor + skirtTop) / 2, 0, COLORS.skirt);
   b.box(len, roofTop - skirtTop, WIDTH, 0, (skirtTop + roofTop) / 2, 0, COLORS.body);
   b.box(len * 0.97, winTop - winLow, WIDTH + 0.04, 0, (winLow + winTop) / 2, 0, COLORS.glass);
@@ -323,7 +323,13 @@ function carGeometry(len, kind) {
     if (doors.some((d) => Math.abs(x - d) < 1.4)) continue;
     b.box(0.22, winTop - winLow, WIDTH + 0.08, x, (winLow + winTop) / 2, 0, COLORS.body);
   }
-  b.box(len * 0.96, 0.12, WIDTH * 0.92, 0, roofTop + 0.06, 0, COLORS.roof);
+  // rounded roof edge: a chamfer in body colour, the grey roof on top
+  const chamfer = 0.2, CAB = 2.6;
+  const roof = (x0, x1, hex) => b.hexa([[x0, roofTop, W], [x0, roofTop + chamfer, W * 0.84], [x1, roofTop, W], [x1, roofTop + chamfer, W * 0.84]],
+    { all: hex, top: COLORS.roof });
+  if (kind === 'middle') roof(-L, L, COLORS.body);
+  else if (kind === 'head') { roof(-L, L - CAB, COLORS.body); roof(L - CAB, L, COLORS.cab); }
+  else { roof(-L, -L + CAB, COLORS.cab); roof(-L + CAB, L, COLORS.body); }
   // bellows towards the neighbouring sections
   const bellows = (x) => b.box(CAR_GAP + 0.1, roofTop - floor - 0.25, WIDTH * 0.88, x, (floor + roofTop) / 2, 0, COLORS.bellows);
   if (kind !== 'head') bellows(L + CAR_GAP / 2);
@@ -331,21 +337,33 @@ function carGeometry(len, kind) {
   if (kind === 'middle') {
     b.box(len * 0.45, 0.45, WIDTH * 0.62, -len * 0.18, roofTop + 0.3, 0, COLORS.roofBox);
     // pantograph: base, two arms in a ">" and the head bar
-    b.box(1.8, 0.18, 1.4, len * 0.22, roofTop + 0.2, 0, COLORS.roofBox);
-    b.box(1.9, 0.1, 0.1, len * 0.22 - 0.55, roofTop + 0.75, 0, COLORS.pole, 0.75);
-    b.box(1.9, 0.1, 0.1, len * 0.22 - 0.55, roofTop + 1.95, 0, COLORS.pole, -0.75);
-    b.box(0.25, 0.1, 1.9, len * 0.22, roofTop + 2.6, 0, COLORS.pole);
+    const px = len * 0.2, base = roofTop + 0.3;
+    b.box(1.8, 0.18, 1.4, px, roofTop + 0.2, 0, COLORS.roofBox);
+    // arm from a point to another, as a thin bar
+    const arm = (x0, y0, x1, y1) => b.box(Math.hypot(x1 - x0, y1 - y0), 0.1, 0.1, (x0 + x1) / 2, (y0 + y1) / 2, 0, COLORS.pole, Math.atan2(y1 - y0, x1 - x0));
+    arm(px - 0.6, base, px + 0.6, base + 1.1);        // lower arm up to the knee
+    arm(px + 0.6, base + 1.1, px - 0.1, base + 2.3);  // upper arm back to the head
+    b.box(0.25, 0.1, 1.9, px - 0.1, base + 2.33, 0, COLORS.pole);
   } else {
     // cab: red front part with windscreen, destination display, lights
     const dir = kind === 'head' ? 1 : -1;
-    const cab = 2.6;
+    const cab = CAB;
     b.box(cab, roofTop - skirtTop, WIDTH + 0.02, dir * (L - cab / 2), (skirtTop + roofTop) / 2, 0, COLORS.cab);
     b.box(cab - 0.9, winTop - winLow, WIDTH + 0.06, dir * (L - cab / 2 - 0.45), (winLow + winTop) / 2, 0, COLORS.glass);
-    b.box(0.6, roofTop - floor, WIDTH * 0.96, dir * (L + 0.25), (floor + roofTop) / 2 - 0.05, 0, COLORS.cab);
-    b.box(0.12, 1.5, WIDTH * 0.84, dir * (L + 0.58), 2.05, 0, COLORS.glass);
-    b.box(0.1, 0.32, WIDTH * 0.62, dir * (L + 0.58), 3.0, 0, COLORS.display);
-    b.box(0.12, 0.45, WIDTH * 0.96, dir * (L + 0.5), 0.6, 0, COLORS.skirt);
-    for (const z of [-W * 0.75, W * 0.75]) b.box(0.08, 0.2, 0.3, dir * (L + 0.6), 1.05, z, COLORS.light);
+    // nose in layers: it narrows towards the front, the windscreen leans back and the
+    // destination display sits under a cap set back a little further
+    const N = 0.95, X = (x) => dir * x;
+    const layer = (y0, y1, fx0, fw0, fx1, fw1, colors) =>
+      b.hexa([[X(L), y0, W], [X(L), y1, W], [X(L + fx0), y0, W * fw0], [X(L + fx1), y1, W * fw1]], colors);
+    const screen = 1.6;
+    layer(0.2, 0.75, N, 0.86, N - 0.02, 0.86, { all: COLORS.skirt });
+    layer(0.75, screen, N - 0.02, 0.86, N - 0.1, 0.84, { all: COLORS.cab });
+    layer(screen, 2.7, N - 0.1, 0.84, 0.45, 0.78, { all: COLORS.cab, front: COLORS.glass });
+    layer(2.7, roofTop, 0.45, 0.78, 0.15, 0.7, { all: COLORS.cab, front: COLORS.glass });
+    // amber destination text, lying on the sloped display face
+    const slope = Math.atan2(0.3, roofTop - 2.7);
+    b.box(0.05, 0.16, W * 0.9, X(L + 0.32), (2.7 + roofTop) / 2, 0, COLORS.display, dir * slope);
+    for (const z of [-W * 0.62, W * 0.62]) b.box(0.08, 0.17, 0.32, X(L + N - 0.05), 1.2, z, COLORS.light);
     b.box(len * 0.4, 0.4, WIDTH * 0.62, -dir * len * 0.12, roofTop + 0.26, 0, COLORS.roofBox);
   }
   return b.build();
@@ -364,6 +382,46 @@ class BoxMerger {
     this.nrm.push(...g.attributes.normal.array);
     for (let i = 0; i < g.attributes.position.count; i++) this.col.push(c.r, c.g, c.b);
     g.dispose();
+  }
+
+  /**
+   * Deformed box from a side profile: corners [x, y, halfWidth] of the back-bottom, back-top,
+   * front-bottom and front-top edges (each edge spans -halfWidth..+halfWidth in z). colors:
+   * { all, front, back, top, bottom } (front = the face at the second x). Faces face outwards.
+   */
+  hexa([[x0, y0, w0], [x1, y1, w1], [x2, y2, w2], [x3, y3, w3]], colors) {
+    const P = {
+      bbl: [x0, y0, -w0], bbr: [x0, y0, w0], btl: [x1, y1, -w1], btr: [x1, y1, w1],
+      fbl: [x2, y2, -w2], fbr: [x2, y2, w2], ftl: [x3, y3, -w3], ftr: [x3, y3, w3],
+    };
+    const c = [0, 1, 2].map((k) => Object.values(P).reduce((s, p) => s + p[k], 0) / 8);
+    const face = (names, hex) => this.quad(names.map((n) => P[n]), hex ?? colors.all, c);
+    face(['fbl', 'fbr', 'ftr', 'ftl'], colors.front);
+    face(['bbl', 'bbr', 'btr', 'btl'], colors.back);
+    face(['btl', 'btr', 'ftr', 'ftl'], colors.top);
+    face(['bbl', 'bbr', 'fbr', 'fbl'], colors.bottom);
+    face(['bbl', 'fbl', 'ftl', 'btl'], colors.side);
+    face(['bbr', 'fbr', 'ftr', 'btr'], colors.side);
+  }
+
+  /** Flat quad, wound so that it faces away from the point `inside`. */
+  quad([a, b, c, d], hex, inside) {
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    const u = sub(c, a), v = sub(d, b);
+    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const mid = [0, 1, 2].map((k) => (a[k] + b[k] + c[k] + d[k]) / 4);
+    let tri = [a, b, c, a, c, d];
+    if (n[0] * (mid[0] - inside[0]) + n[1] * (mid[1] - inside[1]) + n[2] * (mid[2] - inside[2]) < 0) {
+      n = n.map((x) => -x);
+      tri = [a, c, b, a, d, c];
+    }
+    const len = Math.hypot(...n) || 1;
+    const col = new THREE.Color(hex);
+    for (const p of tri) {
+      this.pos.push(...p);
+      this.nrm.push(n[0] / len, n[1] / len, n[2] / len);
+      this.col.push(col.r, col.g, col.b);
+    }
   }
 
   build() {
