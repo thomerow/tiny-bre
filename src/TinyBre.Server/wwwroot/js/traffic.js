@@ -137,6 +137,7 @@ export class Traffic {
     this.group.add(obj);
     const blob = new THREE.Mesh(this.blobGeo, this.blobMat.clone());
     blob.renderOrder = 2;
+    blob.layers.set(LIGHT_LAYER); // flat decal: keep it out of the ink outline pass
     this.group.add(blob);
     const label = document.createElement('div');
     label.className = 'plane-label';
@@ -304,5 +305,7 @@ function makeBlobTexture() {
   grad.addColorStop(1, 'rgba(40,30,50,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace; // the canvas colours are sRGB; read as linear they brighten
+  return tex;
 }
