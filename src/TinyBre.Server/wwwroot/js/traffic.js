@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { buildAircraft, liveryFor, specFor } from './aircraft-models.js';
 import { GROUND_TOP } from './style.js';
-import { aircraftLights, makeLightMaterial } from './lights.js';
+import { aircraftLights, makeLightMaterial, LIGHT_LAYER } from './lights.js';
+import { makeGlowMaterial, radialTexture } from './streetlights.js';
 
 const FT = 0.3048;
 const KT = 0.514444;
@@ -10,6 +11,10 @@ const MAX_ALT_FT = 10000;     // hide high overflights
 const MIN_PIXELS = 26;        // aircraft are scaled up so they never get smaller than this on screen
 const MAX_EXTRAPOLATE_MS = 8000;
 const STAND_SNAP_M = 60;       // parked aircraft within this distance snap onto the stand
+// exterior lights as flown: taxi light while moving on the ground and with the gear down,
+// landing lights airborne below 10 000 ft and on the runway (take-off and landing roll)
+const TAXI_MIN_KT = 2, RUNWAY_KT = 40, GEAR_DOWN_FT = 1200;
+const HEADLIGHT = 0xfff4dc;
 
 /** Live aircraft layer: creates models, dead-reckons between polls, labels and picking. */
 export class Traffic {
@@ -30,6 +35,13 @@ export class Traffic {
     this.blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.5 });
     this.blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.lightMaterial = makeLightMaterial();
+    this.landingMat = makeGlowMaterial();
+    this.taxiMat = makeGlowMaterial();
+    this.beamMat = new THREE.MeshBasicMaterial({
+      map: radialTexture([[0, 0.85], [0.5, 0.5], [1, 0]]), color: HEADLIGHT,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false, opacity: 0,
+    });
   }
 
   /** Aircraft lights are always on; they just matter more at night. */
@@ -37,6 +49,57 @@ export class Traffic {
     const u = this.lightMaterial.uniforms;
     u.time.value = time;
     u.on.value = 0.35 + 0.65 * night;
+    // landing and taxi lights only show up against the dark
+    const pxPerM = this.stage.container.clientHeight / this.stage.view.height;
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    this.landingMat.uniforms.on.value = night;
+    // a bright pair of dots even far out on the approach
+    this.landingMat.uniforms.px.value = THREE.MathUtils.clamp(5 * pxPerM, 28, 56) * dpr;
+    this.landingMat.uniforms.halo.value = 1.6;
+    this.taxiMat.uniforms.on.value = night * 0.85;
+    this.taxiMat.uniforms.px.value = THREE.MathUtils.clamp(2.5 * pxPerM, 5, 28) * dpr;
+    this.beamMat.opacity = night * 0.45;
+  }
+
+  /** Landing lights (wing roots), taxi light (nose gear) and their pool on the ground, in model space. */
+  _headlights(obj) {
+    const box = new THREE.Box3().setFromObject(obj);
+    const len = box.max.x - box.min.x, mid = (box.min.x + box.max.x) / 2;
+    const span = box.max.z - box.min.z, wingY = (box.min.y + box.max.y) / 2;
+    const pts = (list) => {
+      const geo = new THREE.BufferGeometry();
+      const c = new THREE.Color(HEADLIGHT);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(list.flatMap(() => [c.r, c.g, c.b]), 3));
+      return geo;
+    };
+    // positions from the model where it has them (helicopters: one light under the nose)
+    const at = obj.userData.lamps ?? {
+      landing: [[box.max.x - len * 0.15, box.min.y + (box.max.y - box.min.y) * 0.2, 0]],
+      taxi: [[box.max.x - len * 0.05, wingY, 0]],
+    };
+    const landing = new THREE.Points(pts(at.landing), this.landingMat);
+    const taxi = new THREE.Points(pts(at.taxi), this.taxiMat);
+    // pool on the ground ahead of the nose, about as wide as the wings
+    const beamLen = Math.max(18, len * 1.3), beamW = Math.max(10, span * 0.7);
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(beamLen, beamW).rotateX(-Math.PI / 2)
+      .translate(box.max.x + beamLen * 0.38, box.min.y + 0.06, 0), this.beamMat);
+    for (const o of [landing, taxi, beam]) { o.layers.set(LIGHT_LAYER); o.frustumCulled = false; o.visible = false; }
+    landing.renderOrder = taxi.renderOrder = 5;
+    beam.renderOrder = 3;
+    obj.add(landing, taxi, beam);
+    return { landing, taxi, beam };
+  }
+
+  /** Switches the lights the crew would have on in this phase of flight. */
+  _switchHeadlights(p, a) {
+    const hl = p.obj.userData.headlights;
+    const kt = a.speed ?? 0;
+    const onGround = !!a.ground;
+    const rolling = onGround && kt > RUNWAY_KT;
+    hl.landing.visible = !onGround || rolling;
+    hl.taxi.visible = onGround ? kt > TAXI_MIN_KT : a.alt < GEAR_DOWN_FT;
+    hl.beam.visible = onGround && kt > TAXI_MIN_KT;
   }
 
   /** Applies a /api/live snapshot. */
@@ -67,6 +130,7 @@ export class Traffic {
     obj.rotation.order = 'YZX';
     obj.userData.lights = aircraftLights(obj, this.lightMaterial);
     obj.add(obj.userData.lights);
+    obj.userData.headlights = this._headlights(obj);
     this.group.add(obj);
     const blob = new THREE.Mesh(this.blobGeo, this.blobMat.clone());
     blob.renderOrder = 2;
@@ -87,7 +151,7 @@ export class Traffic {
     const p = this.planes.get(hex);
     if (!p) return;
     this.group.remove(p.obj, p.blob);
-    p.obj.traverse((o) => { o.geometry?.dispose?.(); if (o.material !== this.lightMaterial) o.material?.dispose?.(); });
+    p.obj.traverse((o) => { o.geometry?.dispose?.(); if (![this.lightMaterial, this.landingMat, this.taxiMat, this.beamMat].includes(o.material)) o.material?.dispose?.(); });
     p.blob.material.dispose();
     p.label.remove();
     this.planes.delete(hex);
@@ -110,6 +174,7 @@ export class Traffic {
         continue;
       }
       p.obj.userData.lights.visible = true;
+      this._switchHeadlights(p, a);
       const hdg = a.heading ?? p.heading;
       const speed = (a.speed ?? 0) * KT;
       const age = Math.min(Math.max(now - a.seenAt, 0), MAX_EXTRAPOLATE_MS) / 1000;
@@ -182,6 +247,7 @@ export class Traffic {
     const ud = p.obj.userData;
     if (ud.gear) ud.gear.visible = true;
     ud.lights.visible = false;
+    for (const o of Object.values(ud.headlights)) o.visible = false;
     p.blob.visible = false;
   }
 

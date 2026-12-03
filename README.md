@@ -25,7 +25,8 @@ A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the br
 - Street lights along lit OSM ways (warm white LED, glowing luminaires and pools of light, low-poly
   masts close up; none airside) and apron floodlight masts at the apron edge in front of the stands,
   switched by a twilight sensor and dimmed in the quiet night hours. Trees near a lamp are lit by
-  it, and trams run with headlights and tail lights after dusk.
+  it, and trams run with headlights and tail lights after dusk. Aircraft switch landing and taxi
+  lights by phase of flight (taxiing, take-off and landing roll, airborne).
 - UI localized in de-DE and en-US.
 
 ## Running

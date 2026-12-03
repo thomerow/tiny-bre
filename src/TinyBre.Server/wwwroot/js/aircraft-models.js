@@ -223,7 +223,14 @@ export function buildAircraft(spec, livery, toon) {
   }
   g.add(gearGroup);
 
-  g.userData = { props, gear: gearGroup, length: L, rotor: null };
+  // where the exterior lights sit: landing lights in the wing leading edge just outboard of the
+  // fuselage, taxi light low in the nose
+  const lampD = r * 1.35;
+  const lamps = {
+    landing: [-1, 1].map((s) => [wingX + rootChord / 2 - sweep * lampD + 0.3, wingY + 0.3, s * lampD]),
+    taxi: [[L * 0.04 + bodyLen / 2 + r * 1.2, gearH + r * 0.7, 0]],
+  };
+  g.userData = { props, gear: gearGroup, length: L, rotor: null, lamps };
   for (const m of g.children) m.castShadow = true;
   return g;
 }
