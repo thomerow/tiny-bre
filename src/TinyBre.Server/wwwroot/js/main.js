@@ -3,6 +3,7 @@ import { Stage } from './scene.js';
 import { buildGround } from './ground.js';
 import { loadLod2, buildOsmBuildings } from './buildings.js';
 import { Traffic } from './traffic.js';
+import { Trams } from './trams.js';
 import { Ui } from './ui.js';
 import { Compass } from './compass.js';
 import { sunPosition } from './sun.js';
@@ -22,7 +23,8 @@ async function main() {
   window.tinybre = { stage }; // handy for debugging in the console
 
   const toonVertex = stage.toon(0xffffff, { vertexColors: true });
-  stage.scene.add(buildGround(airport, (c, o) => stage.toon(c, o)));
+  const ground = buildGround(airport, (c, o) => stage.toon(c, o));
+  stage.scene.add(ground);
   stage.scene.add(buildOsmBuildings(airport.buildings, toonVertex));
   loadLod2(toonVertex).then((mesh) => stage.scene.add(mesh));
 
@@ -45,8 +47,14 @@ async function main() {
   traffic.stands = standsFrom(airport);
   window.tinybre.traffic = traffic;
 
-  traffic.onSelect = (a) => ui.setSelected(a);
-  ui.onClose = () => traffic.select(null);
+  const trams = new Trams(stage, airport, document.getElementById('labels'), ground.userData.surfaceAt);
+  window.tinybre.trams = trams;
+  trams.start();
+
+  // one selection at a time: an aircraft or a tram
+  traffic.onSelect = (a) => { if (a) trams.select(null); if (a || !trams.selected) ui.setSelected(a); };
+  trams.onSelect = (m) => { if (m && traffic.selected) traffic.select(null); if (m || !traffic.selected) ui.setSelected(m); };
+  ui.onClose = () => { traffic.select(null); trams.select(null); };
   ui.onFlightClick = (hex) => {
     ui.closeDrawerOnMobile();
     traffic.select(hex);
@@ -55,7 +63,9 @@ async function main() {
   };
   stage.onTap = (x, y) => {
     ui.closeDrawerOnMobile();
-    traffic.select(traffic.pick(x, y));
+    const plane = traffic.pick(x, y), tram = trams.pick(x, y);
+    if (tram && (!plane || tram.d < 20)) { traffic.select(null); trams.select(tram.id); }
+    else { trams.select(null); traffic.select(plane); }
   };
 
   // --- live data ----------------------------------------------------------------------
@@ -104,6 +114,7 @@ async function main() {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     traffic.tick(dt);
+    trams.tick();
     const lightsOn = Math.max(env.night, env.lowVis);
     airfieldLights.update(now / 1000, { night: lightsOn, runway: env.runway, viewHeight: stage.view.height });
     traffic.updateLights(now / 1000, env.night);

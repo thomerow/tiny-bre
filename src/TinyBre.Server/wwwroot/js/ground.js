@@ -117,7 +117,10 @@ export function buildGround(data, toonMaterial) {
   for (const d of decals) group.add(d);
 
   const waterTop = Math.max(...['river', 'canal', 'stream', 'ditch'].map(fillHeight));
-  group.add(buildBridges(bridges, fillHeight, waterTop));
+  const bridgeGroup = buildBridges(bridges, fillHeight, waterTop);
+  group.add(bridgeGroup);
+  // height of a line kind's surface at a point, on bridges included (for vehicles on tracks)
+  group.userData.surfaceAt = (x, y, kind) => bridgeGroup.userData.deckAt?.(x, y, [kind]) ?? fillHeight(kind);
 
   // --- diorama base -----------------------------------------------------------------
   group.add(dioramaBase(data.box));

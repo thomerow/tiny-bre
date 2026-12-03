@@ -62,6 +62,13 @@ public record LiveSnapshot(
     WeatherInfo? Weather,
     SourceStatus Sources);
 
+/// <summary>A tram trip in or near the model area, as segments between consecutive stops.</summary>
+public record TramTrip(string Id, string Line, bool RealTime, IReadOnlyList<TramSegment> Segments,
+    string? Headsign = null, string? Color = null, string? TextColor = null);
+
+/// <summary>Times in Unix ms (real time if available, else scheduled); Pts = flat local [x, y, …].</summary>
+public record TramSegment(string From, string To, long Dep, long Arr, long SchedDep, long SchedArr, double[] Pts);
+
 public record BoardSnapshot(DateTimeOffset? FetchedAt, IReadOnlyList<FlightInfo> Dep, IReadOnlyList<FlightInfo> Arr)
 {
     public static readonly BoardSnapshot Empty = new(null, [], []);

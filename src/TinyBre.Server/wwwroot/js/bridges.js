@@ -252,6 +252,7 @@ export function buildBridges(plan, baseHeight, waterTop) {
   mesh.name = 'bridge-decks';
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
+  group.userData.deckAt = deckHeightLookup(paths);
   return group;
 }
 
@@ -290,6 +291,37 @@ function fillGaps(flat, geo) {
       geo.quad(at(s0, A.half - 0.2), at(s1, A.half - 0.2), at(s1, lat - B.half + 0.2), at(s0, lat - B.half + 0.2), CONCRETE, [0, 1, 0]);
     }
   }
+}
+
+/**
+ * (x, y, kinds) → height of the deck surface of a bridge of one of the given kinds at that
+ * point, or null if there is none (used to run trams over their viaducts).
+ */
+function deckHeightLookup(paths) {
+  const CELL = 30, grid = new Map();
+  for (const path of paths) {
+    const { pts } = path;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const k = `${Math.floor((a.x + b.x) / 2 / CELL)},${Math.floor((a.y + b.y) / 2 / CELL)}`;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push([path, a, b]);
+    }
+  }
+  return (x, y, kinds) => {
+    let best = null, bestD = Infinity;
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    for (let i = cx - 1; i <= cx + 1; i++)
+      for (let j = cy - 1; j <= cy + 1; j++)
+        for (const [path, a, b] of grid.get(`${i},${j}`) ?? []) {
+          if (!kinds.includes(path.l.k)) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2));
+          const d = Math.hypot(x - a.x - dx * t, y - a.y - dy * t);
+          if (d < path.half && d < bestD) { bestD = d; best = a.h + (b.h - a.h) * t + 0.03; }
+        }
+    return best;
+  };
 }
 
 /** (path, x, y, h) → whether the point lies on the carriageway of another deck at about height h. */

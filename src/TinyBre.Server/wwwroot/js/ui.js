@@ -200,6 +200,7 @@ export class Ui {
   }
 
   cardHtml(a) {
+    if (a.kind === 'tram') return this.tramCardHtml(a);
     const f = a.flight;
     const title = f?.flight ?? a.callsign ?? a.reg ?? a.hex.toUpperCase();
     const sub = f ? `${t(f.kind === 'dep' ? 'to' : 'from')} ${f.airport ?? ''}` : a.route?.codes ? `${t('route')}: ${a.route.codes}` : '';
@@ -219,6 +220,24 @@ export class Ui {
       <button class="close" data-action="close" aria-label="${esc(t('close'))}">×</button>
       <h2>${esc(title)}</h2>
       ${sub ? `<p class="sub">${esc(sub)}</p>` : ''}
+      <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  }
+
+  /** Card for a tram (data from Trams.info). */
+  tramCardHtml(m) {
+    const stop = (s) => s?.replace(/^Bremen\s+/, '');
+    const delay = !m.realTime ? null
+      : m.delayMin > 0 ? t('tramLate', m.delayMin) : m.delayMin < 0 ? t('tramEarly', -m.delayMin) : t('tramOnTime');
+    const rows = [
+      m.atStop ? [t('tramAt'), stop(m.atStop)] : null,
+      [t('tramNext'), stop(m.nextStop)],
+      [t('tramDelay'), delay],
+      [t('tramData'), t(m.realTime ? 'tramRealTime' : 'tramScheduled')],
+    ].filter((r) => r && r[1] != null && r[1] !== '');
+    return `
+      <button class="close" data-action="close" aria-label="${esc(t('close'))}">×</button>
+      <h2><span class="tram-badge" style="${m.color ? `--line:${esc(m.color)};--line-text:${esc(m.textColor ?? '#fff')}` : ''}">${esc(m.line)}</span> ${esc(t('tramLabel', m.line))}</h2>
+      ${m.towards ? `<p class="sub">${esc(t('tramTowards', stop(m.towards)))}</p>` : ''}
       <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }
 }

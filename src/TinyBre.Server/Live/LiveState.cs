@@ -13,6 +13,7 @@ public sealed class LiveState
     DateTimeOffset? _adsbAt;
     BoardSnapshot _board = BoardSnapshot.Empty;
     WeatherInfo? _weather;
+    IReadOnlyList<TramTrip> _trams = [];
 
     public void SetAircraft(IReadOnlyList<AircraftDto> aircraft, string source)
     {
@@ -27,6 +28,16 @@ public sealed class LiveState
     public void SetWeather(WeatherInfo weather)
     {
         lock (_lock) _weather = weather;
+    }
+
+    public void SetTrams(IReadOnlyList<TramTrip> trams)
+    {
+        lock (_lock) _trams = trams;
+    }
+
+    public IReadOnlyList<TramTrip> ReadTrams()
+    {
+        lock (_lock) return _trams;
     }
 
     public (IReadOnlyList<AircraftDto> Aircraft, BoardSnapshot Board, WeatherInfo? Weather, SourceStatus Status) Read()

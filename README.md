@@ -12,6 +12,8 @@ A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the br
   the nearest OSM stand, until they transmit again or another aircraft takes the spot
   (kept in `App_Data/parked.json` across restarts).
 - Weather from the EDDW METAR; runway in use inferred from traffic (fallback: wind).
+- Trams (BSAG lines 1, 4, 6 and 8) running along their tracks by timetable, or by real time where
+  Transitous has it, in a low-poly model after the Bremen GT8N-1; tap one for its next stop.
 - Simulated airfield lighting at real OSM light positions (approach lights incl. sequenced
   flashers, threshold, edge, centreline and taxiway edge lights), switched by daylight and visibility.
 - UI localized in de-DE and en-US.
@@ -53,6 +55,7 @@ src/TinyBre.Server/          ASP.NET Core minimal API + static frontend
   Live/AdsbPoller.cs         ADS-B every 2 s (adsb.fi → adsb.lol fallback)
   Live/FlightBoardScraper.cs bremen-airport.com daily schedule every 3 min (AngleSharp)
   Live/MetarPoller.cs        METAR every 5 min (aviationweather.gov)
+  Live/TramPoller.cs         tram trip segments in the model area every minute (Transitous) → GET /api/trams
   Live/RouteService.cs       standard routes per callsign (VRS standing data via adsb.lol), cached
   Live/ParkedAircraft.cs     keeps aircraft that went silent on their stand
   Live/SnapshotBuilder.cs    merges everything into GET /api/live, matches aircraft ↔ flights
@@ -76,6 +79,7 @@ All geometry uses a local metric frame centred on the EDDW reference point (x ea
 | Standard routes          | VRS standing data via adsb.lol                           | per provider terms                 |
 | Flight board             | bremen-airport.com (no API; scraped gently every 3 min)  | no explicit terms found            |
 | Weather                  | aviationweather.gov METAR                                | public domain (US Gov)             |
+| Trams                    | [Transitous](https://transitous.org) (VBN/DELFI timetables, [sources](https://transitous.org/sources/)) | non-commercial use, contact in the user agent |
 | Rendering                | three.js                                                 | MIT                                |
 
 ## Deliberate omissions
