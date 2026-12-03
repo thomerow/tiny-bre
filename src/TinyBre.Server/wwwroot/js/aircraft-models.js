@@ -86,11 +86,20 @@ export function buildAircraft(spec, livery, toon) {
   nose.position.set(L * 0.04 + bodyLen / 2, r + gearH, 0);
   g.add(nose);
 
-  const tailLen = L * 0.3;
-  const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.25, tailLen, 12), mat.body);
-  tailCone.rotation.z = Math.PI / 2;
-  tailCone.position.set(L * 0.04 - bodyLen / 2 - tailLen / 2, r * 1.25 + gearH, 0);
+  // tail cone: full fuselage width at the joint, narrowing towards the tail; its axis rises so
+  // the top line stays almost level and the underside sweeps up, like on real aircraft
+  const tailLen = L * 0.3, tailEnd = r * 0.28;
+  const rise = Math.atan2((r - tailEnd) * 0.85, tailLen);
+  const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(tailEnd, r, tailLen, 12), mat.body); // top (+y) = rear
+  tailCone.rotation.z = Math.PI / 2 - rise; // +y points backwards and slightly up
+  const joint = L * 0.04 - bodyLen / 2;
+  tailCone.position.set(joint - Math.cos(rise) * tailLen / 2, r + gearH + Math.sin(rise) * tailLen / 2, 0);
   g.add(tailCone);
+  // rounded joint so the slightly tilted cone meets the fuselage without a notch
+  const collar = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), mat.body);
+  collar.scale.set(0.35, 1, 1);
+  collar.position.set(joint, r + gearH, 0);
+  g.add(collar);
 
   // cheat-line / window band in the accent colour
   const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, bodyLen * 0.92, 12, 1, true, Math.PI * 0.32, Math.PI * 0.36), mat.accent);
