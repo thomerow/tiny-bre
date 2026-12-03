@@ -49,6 +49,9 @@ export class Traffic {
     const u = this.lightMaterial.uniforms;
     u.time.value = time;
     u.on.value = 0.35 + 0.65 * night;
+    // nav lights, beacon and strobes grow a little when zoomed in close
+    u.scale.value = THREE.MathUtils.clamp(250 / this.stage.view.height, 1, 2.4);
+    u.glow.value = THREE.MathUtils.clamp(0.55 + 60 / this.stage.view.height, 0.55, 1.3);
     // landing and taxi lights only show up against the dark
     const pxPerM = this.stage.container.clientHeight / this.stage.view.height;
     const dpr = Math.min(window.devicePixelRatio, 2);

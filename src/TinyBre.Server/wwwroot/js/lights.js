@@ -50,12 +50,13 @@ const vertexShader = /* glsl */ `
   }`;
 
 const fragmentShader = /* glsl */ `
+  uniform float glow;
   varying vec3 vColor;
   varying float vAlpha;
   void main() {
     float r = length(gl_PointCoord - 0.5) * 2.0;
     float core = smoothstep(0.45, 0.1, r);
-    float halo = exp(-r * r * 5.0) * 0.55;
+    float halo = exp(-r * r * 5.0) * glow;
     float a = (core + halo) * vAlpha;
     if (a < 0.01) discard;
     gl_FragColor = vec4(vColor * (core * 1.4 + halo), a);
@@ -71,6 +72,7 @@ export function makeLightMaterial() {
       scale: { value: 1 },
       level: { value: 1 },   // brightness stage 0…1
       rabbit: { value: 0 },  // sequenced flashers running
+      glow: { value: 0.55 }, // strength of the soft halo around the core
     },
     vertexShader,
     fragmentShader,
