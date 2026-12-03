@@ -6,7 +6,8 @@ import { LIGHT_LAYER } from './lights.js';
  * Renderer, oblique orthographic camera with map-style controls, toon lighting and
  * a screen-space ink outline pass (edges from depth and normal discontinuities).
  */
-const GESTURE_DECIDE_PX = 10; // two-finger movement before deciding between tilt and rotate/zoom
+const GESTURE_DECIDE_PX = 10;  // two-finger movement before deciding between tilt and rotate/zoom
+const GESTURE_GIVE_UP_PX = 48; // still ambiguous after this much finger travel → rotate/zoom
 
 export class Stage {
   constructor(container, box) {
@@ -277,11 +278,23 @@ export class Stage {
         // Two fingers side by side moving up/down together → tilt (as in map apps);
         // anything else → rotate/zoom/pan.
         const p = this._pinchState(pointers);
-        const dax = p.ax - twoStart.ax, day = p.ay - twoStart.ay, dbx = p.bx - twoStart.bx, dby = p.by - twoStart.by;
-        if (Math.max(Math.hypot(dax, day), Math.hypot(dbx, dby)) < GESTURE_DECIDE_PX) return;
-        const sideBySide = Math.abs(p.by - p.ay) < Math.abs(p.bx - p.ax);
-        const vertical = Math.abs(day) > 1.5 * Math.abs(dax) && Math.abs(dby) > 1.5 * Math.abs(dbx);
-        mode = sideBySide && vertical && Math.sign(day) === Math.sign(dby) ? 'tilt' : 'pinch';
+        // Split the movement into midpoint travel, spread change and rotation (as arc length),
+        // so a lagging or wobbling finger does not spoil the decision.
+        const dcx = p.cx - twoStart.cx, dcy = p.cy - twoStart.cy;
+        const dist0 = Math.hypot(twoStart.bx - twoStart.ax, twoStart.by - twoStart.ay);
+        const dist = Math.hypot(p.bx - p.ax, p.by - p.ay);
+        let rot = Math.atan2(p.by - p.ay, p.bx - p.ax) - Math.atan2(twoStart.by - twoStart.ay, twoStart.bx - twoStart.ax);
+        if (rot > Math.PI) rot -= 2 * Math.PI;
+        if (rot < -Math.PI) rot += 2 * Math.PI;
+        const spread = Math.abs(dist - dist0), turn = Math.abs(rot) * dist0 / 2;
+        if (Math.max(Math.hypot(dcx, dcy), spread, turn) < GESTURE_DECIDE_PX) return;
+        // fingers roughly side by side (less than ~50° from horizontal)
+        const sideBySide = Math.abs(p.by - p.ay) < 1.2 * Math.abs(p.bx - p.ax);
+        const vertical = Math.abs(dcy), other = Math.max(spread, turn, Math.abs(dcx));
+        const travel = Math.max(Math.hypot(p.ax - twoStart.ax, p.ay - twoStart.ay), Math.hypot(p.bx - twoStart.bx, p.by - twoStart.by));
+        if (sideBySide && vertical > 1.5 * other) mode = 'tilt';
+        else if (!sideBySide || other > 1.5 * vertical || travel > GESTURE_GIVE_UP_PX) mode = 'pinch';
+        else return; // ambiguous (e.g. one finger still lagging behind): wait for more movement
         // continue from the start state, so the first pixels are not lost
       }
       if (mode === 'tilt' && pointers.size === 2) {
