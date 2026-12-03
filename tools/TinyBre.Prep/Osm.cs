@@ -118,8 +118,32 @@ public static class Osm
                     lines.Add(new LineFeature(lk.Value.Kind, LineWidth(tags, lk.Value.Kind, lk.Value.Width), part, tags));
             }
         }
+        lines = DropCoveredWaterLines(lines, areas);
         return (areas, lines, points, buildings);
     }
+
+    /// <summary>
+    /// River and canal centre lines are left out where OSM maps the water itself as areas: a line
+    /// of guessed width would paint over the real banks (and over bridges spanning the real river).
+    /// </summary>
+    static List<LineFeature> DropCoveredWaterLines(List<LineFeature> lines, List<AreaFeature> areas)
+    {
+        // even-odd over all rings: works for holes and for multipolygons with several outer rings
+        var water = areas.Where(a => a.Kind == "water").Select(a => (Box: BoundsOf(a.Rings.SelectMany(r => r).ToList()), a.Rings)).ToList();
+        bool InWater(P2 p) => water.Any(w => p.X >= w.Box.MinX && p.X <= w.Box.MaxX && p.Y >= w.Box.MinY && p.Y <= w.Box.MaxY
+            && w.Rings.Count(r => Geometry.PointInRing(p, r)) % 2 == 1);
+        return lines.Where(l =>
+        {
+            if (l.Kind is not ("river" or "canal")) return true;
+            var samples = new List<P2>();
+            for (var i = 0; i < l.Pts.Count - 1; i++)
+                for (var t = 0.0; t < 1; t += 0.25)
+                    samples.Add(new P2(l.Pts[i].X + (l.Pts[i + 1].X - l.Pts[i].X) * t, l.Pts[i].Y + (l.Pts[i + 1].Y - l.Pts[i].Y) * t));
+            return samples.Count(InWater) < samples.Count * 0.8;
+        }).ToList();
+    }
+
+    static Geometry.Box BoundsOf(List<P2> ring) => new(ring.Min(p => p.X), ring.Min(p => p.Y), ring.Max(p => p.X), ring.Max(p => p.Y));
 
     static List<P2> Geom(JsonElement geometry)
     {
@@ -258,7 +282,7 @@ public static class Osm
         if (t.TryGetValue("waterway", out var w))
             return w switch
             {
-                "river" => ("river", 60),
+                "river" => ("river", 15),
                 "canal" => ("canal", 15),
                 "stream" => ("stream", 4),
                 "ditch" or "drain" => ("ditch", 2),

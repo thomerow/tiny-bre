@@ -43,6 +43,7 @@ export function planBridges(data) {
     }
   }
 
+  const waterAreas = data.areas.filter((a) => a.k === 'water').map((a) => ({ rings: a.r, box: boundsOf(a.r) }));
   const clearance = new Map();
   for (const b of bridges) {
     const layer = layerOf(b);
@@ -64,6 +65,8 @@ export function planBridges(data) {
         }
       });
     }
+    // rivers mapped as water areas (their centre lines are dropped in prep)
+    if (foot && h < OVER_RIVER && crossesWater(b.p, waterAreas)) h = OVER_RIVER;
     clearance.set(b, h);
   }
 
@@ -90,6 +93,36 @@ export function planBridges(data) {
   const heightOf = new Map(bridges.map((b) => [b, chainHeight.get(find(b))]));
 
   return { lines: new Set(bridges), bridges, heightOf, box: data.box };
+}
+
+function boundsOf(rings) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const r of rings) for (let i = 0; i < r.length; i += 2) {
+    b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]);
+  }
+  return b;
+}
+
+function inRing(x, y, r) {
+  let c = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+    if ((r[i + 1] > y) !== (r[j + 1] > y) && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
+  return c;
+}
+
+/** Whether the middle part of a line (not its ends on the banks) lies over a water area. */
+function crossesWater(p, areas) {
+  const n = p.length / 2;
+  for (let i = 0; i < n - 1; i++) {
+    for (const t of [0.25, 0.5, 0.75]) {
+      const x = p[2 * i] + (p[2 * i + 2] - p[2 * i]) * t, y = p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * t;
+      for (const a of areas) {
+        if (x < a.box[0] || x > a.box[2] || y < a.box[1] || y > a.box[3]) continue;
+        if (a.rings.filter((r) => inRing(x, y, r)).length % 2 === 1) return true;
+      }
+    }
+  }
+  return false;
 }
 
 function distToPolyline(x, y, p) {
