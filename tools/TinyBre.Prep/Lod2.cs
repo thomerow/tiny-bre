@@ -136,6 +136,8 @@ public static partial class Lod2
         return new Result(vCount, idx.Count, count, footprints);
     }
 
+    const double MaxOverhang = 30; // metres a building may reach beyond the model extent
+
     static bool Emit(List<(bool Roof, bool Ground, List<(double E, double N, double Z)> Pts)> polys, int cat,
         List<short> pos, List<byte> kinds, List<uint> idx, List<List<P2>> footprints)
     {
@@ -143,10 +145,19 @@ public static partial class Lod2
         var ground = polys.Where(p => p.Ground).SelectMany(p => p.Pts).ToList();
         var baseZ = (ground.Count > 0 ? ground : polys.SelectMany(p => p.Pts)).Min(p => p.Z);
 
-        // Keep only buildings whose centroid lies inside the model extent
-        var all = polys.SelectMany(p => p.Pts).ToList();
-        var c = Area.FromUtm(all.Average(p => p.E), all.Average(p => p.N));
-        if (!Area.Box.Contains(c)) return false;
+        // Keep only buildings whose centroid lies inside the model extent and that do not reach far
+        // beyond it (long structures such as the A 281 deck would hang over the diorama edge)
+        var all = polys.SelectMany(p => p.Pts).Select(p => Area.FromUtm(p.E, p.N)).ToList();
+        var c = new P2(all.Average(p => p.X), all.Average(p => p.Y));
+        var b = Area.Box;
+        if (!b.Contains(c)) return false;
+        var overhang = all.Max(p => Math.Max(Math.Max(b.MinX - p.X, p.X - b.MaxX), Math.Max(b.MinY - p.Y, p.Y - b.MaxY)));
+        if (overhang > MaxOverhang) return false;
+        var span = Math.Max(all.Max(p => p.X) - all.Min(p => p.X), all.Max(p => p.Y) - all.Min(p => p.Y));
+        var height = polys.SelectMany(p => p.Pts).Max(p => p.Z) - baseZ;
+        // Road structures (decks without a building function, about 1 m "high") are not buildings;
+        // bridges are drawn from OSM instead
+        if (cat == 5 && span > 200 && height < 4) return false;
 
         var ground2d = polys.Where(p => p.Ground).Select(g => g.Pts.Select(p => Area.FromUtm(p.E, p.N)).ToList()).ToList();
         footprints.AddRange(ground2d);
