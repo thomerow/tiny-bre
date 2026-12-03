@@ -116,7 +116,7 @@ export function toVec2(flat) {
 export function ringArea(flat) {
   let s = 0;
   for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) s += (flat[j] - flat[i]) * (flat[j + 1] + flat[i + 1]);
-  return -s / 2;
+  return s / 2;
 }
 
 export function pointInRing(x, y, flat) {
