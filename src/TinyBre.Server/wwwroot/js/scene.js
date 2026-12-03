@@ -175,7 +175,9 @@ export class Stage {
     // camera sits opposite to the viewing direction
     const dir = new THREE.Vector3(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     this.camera.position.copy(v.target).addScaledVector(dir, dist);
-    this.camera.up.set(0, 1, 0);
+    // "up" on screen = the horizontal viewing direction; unlike world up this also works when
+    // looking straight down (tilt 90°) and gives the same orientation for every other tilt
+    this.camera.up.set(Math.sin(az), 0, -Math.cos(az));
     this.camera.lookAt(v.target);
     this.camera.near = dist - 6000;
     this.camera.far = dist + 6000;
@@ -222,6 +224,34 @@ export class Stage {
     if (height) this.view.height = height;
     this._clampTarget();
     this._applyView();
+  }
+
+  /**
+   * Animates heading and/or tilt to the given values (heading along the shorter way, ending
+   * on an equivalent angle). A rotate or tilt by the user meanwhile takes over.
+   */
+  animateView({ heading, tilt }, duration = 600) {
+    const v = this.view, from = { heading: v.heading, tilt: v.tilt };
+    const to = {
+      heading: heading == null ? v.heading : v.heading + ((((heading - v.heading) % 360) + 540) % 360 - 180),
+      tilt: tilt ?? v.tilt,
+    };
+    if (Math.abs(to.heading - from.heading) < 0.1 && Math.abs(to.tilt - from.tilt) < 0.1) return;
+    const token = (this._viewAnim = {});
+    const start = performance.now();
+    let expected = { ...from };
+    const step = (now) => {
+      if (this._viewAnim !== token) return;
+      if (Math.abs(v.heading - expected.heading) > 1e-6 || Math.abs(v.tilt - expected.tilt) > 1e-6) return; // user took over
+      const k = Math.min(1, (now - start) / duration), e = 1 - (1 - k) ** 3;
+      v.heading = from.heading + (to.heading - from.heading) * e;
+      v.tilt = from.tilt + (to.tilt - from.tilt) * e;
+      expected = { heading: v.heading, tilt: v.tilt };
+      this._applyView();
+      if (k < 1) requestAnimationFrame(step);
+      else v.heading = ((v.heading % 360) + 360) % 360; // same view, keeps the number small
+    };
+    requestAnimationFrame(step);
   }
 
   zoomAt(factor, clientX, clientY) {
@@ -271,7 +301,7 @@ export class Stage {
         if (now) { this.view.target.add(last.ground.clone().sub(now)); this._clampTarget(); this._applyView(); }
       } else if (mode === 'rotate' && last) {
         this.view.heading += (e.clientX - last.x) * 0.3;
-        this.view.tilt = THREE.MathUtils.clamp(this.view.tilt + (e.clientY - last.y) * 0.2, 20, 80);
+        this.view.tilt = THREE.MathUtils.clamp(this.view.tilt + (e.clientY - last.y) * 0.2, 20, 90);
         last = { x: e.clientX, y: e.clientY };
         this._applyView();
       } else if (mode === 'two' && pointers.size === 2) {
@@ -300,7 +330,7 @@ export class Stage {
       if (mode === 'tilt' && pointers.size === 2) {
         const p = this._pinchState(pointers);
         // swipe up → flatter, more oblique view; down → more top-down (same as desktop right-drag)
-        this.view.tilt = THREE.MathUtils.clamp(this.view.tilt + (p.cy - pinch.cy) * 0.25, 20, 80);
+        this.view.tilt = THREE.MathUtils.clamp(this.view.tilt + (p.cy - pinch.cy) * 0.25, 20, 90);
         this._applyView();
         pinch = p;
       } else if (mode === 'pinch' && pointers.size === 2) {

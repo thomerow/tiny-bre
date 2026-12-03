@@ -32,6 +32,13 @@ async function main() {
 
   const ui = new Ui(document.getElementById('ui'));
   const compass = new Compass(document.getElementById('ui'), stage);
+
+  // R: north up, straight down (as in Google Earth)
+  window.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'r' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    stage.animateView({ heading: 0, tilt: 90 });
+  });
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500);
   const traffic = new Traffic(stage, airport.box, document.getElementById('labels'));

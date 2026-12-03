@@ -66,7 +66,7 @@ const STRINGS = {
     stale: 'data delayed',
     offline: 'offline',
     aircraftCount: (n) => `${n} aircraft nearby`,
-    controlsHint: 'Drag to pan · scroll or pinch to zoom · right-drag or two fingers to rotate',
+    controlsHint: 'Drag to pan · scroll or pinch to zoom · right-drag or two fingers to rotate · R: north up, view from above',
     controlsHintTouch: 'Swipe to pan · pinch to zoom · turn with two fingers to rotate · swipe two fingers up/down to tilt · tap an aircraft for details',
     sources: [
       ['Map data', '© OpenStreetMap contributors (ODbL)', 'https://www.openstreetmap.org/copyright'],
@@ -144,7 +144,7 @@ const STRINGS = {
     stale: 'Daten verzögert',
     offline: 'offline',
     aircraftCount: (n) => `${n} Flugzeuge in der Nähe`,
-    controlsHint: 'Ziehen zum Verschieben · Scrollen oder Zwei-Finger-Zoom · Rechtsklick-Ziehen oder zwei Finger zum Drehen',
+    controlsHint: 'Ziehen zum Verschieben · Scrollen oder Zwei-Finger-Zoom · Rechtsklick-Ziehen oder zwei Finger zum Drehen · R: nach Norden, Blick von oben',
     controlsHintTouch: 'Wischen zum Verschieben · Zwei-Finger-Zoom · mit zwei Fingern drehen · mit zwei Fingern hoch/runter wischen zum Kippen · Flugzeug antippen für Details',
     sources: [
       ['Kartendaten', '© OpenStreetMap-Mitwirkende (ODbL)', 'https://www.openstreetmap.org/copyright'],

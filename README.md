@@ -40,7 +40,8 @@ Development switches (query string):
 | `?demo=1`   | Mixes synthetic aircraft into the live feed (parked, approach, Beluga, helicopter) |
 | `?sun=-10`  | Forces the sun elevation in degrees, e.g. to preview night lighting |
 
-Controls: drag to pan, wheel/pinch to zoom, right-drag (or Shift/Ctrl-drag) to rotate and tilt.
+Controls: drag to pan, wheel/pinch to zoom, right-drag (or Shift/Ctrl-drag) to rotate and tilt,
+`R` turns the map north up and looks straight down; clicking the compass rose turns it north.
 Touch: two fingers rotate, zoom and pan around the point between them; two fingers side by side
 swiped up/down tilt the view. Click an aircraft for details, click a tracked flight on the board
 to jump to it.

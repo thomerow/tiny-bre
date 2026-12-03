@@ -97,19 +97,6 @@ export class Compass {
 
   /** Turns the view back to north along the shorter way; a drag by the user takes over. */
   turnNorth() {
-    const v = this.stage.view;
-    const from = v.heading, to = from - (((from % 360) + 540) % 360 - 180);
-    if (Math.abs(to - from) < 0.1) return;
-    const start = performance.now(), duration = 600;
-    let expected = from;
-    const step = (now) => {
-      if (Math.abs(v.heading - expected) > 1e-6) return; // the user rotated meanwhile
-      const k = Math.min(1, (now - start) / duration), e = 1 - (1 - k) ** 3;
-      v.heading = expected = from + (to - from) * e;
-      this.stage._applyView();
-      if (k < 1) requestAnimationFrame(step);
-      else v.heading = 0; // same view as `to`, keeps the heading small
-    };
-    requestAnimationFrame(step);
+    this.stage.animateView({ heading: 0 });
   }
 }
