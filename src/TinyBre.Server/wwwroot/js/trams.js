@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { t } from './i18n.js';
+import { LIGHT_LAYER } from './lights.js';
+import { makeGlowMaterial, radialTexture } from './streetlights.js';
 
 // Trams from /api/trams (Transitous): each trip is a chain of segments between stops with
 // departure/arrival times (real time where available). A tram runs along the segment polyline
@@ -17,6 +19,11 @@ const SHOW_BEFORE_DEP = 60000;          // waiting at the first stop of the data
 const SHOW_AFTER_ARR = 45000;           // standing at the last stop before disappearing
 const SNAP_M = 9;                       // snap to OSM tracks within this distance
 const ACCEL = 0.22;                     // share of a stop-to-stop run spent accelerating (and braking)
+// lamps in the cab front (car-local, see carGeometry): headlights white at the front end of the
+// first section, tail lights red at the rear end of the last one
+const LAMP_X = CAR_LENS[0] / 2 + 0.9, LAMP_Y = 1.2, LAMP_Z = (WIDTH / 2) * 0.62;
+const HEADLIGHT = 0xfff3d6, TAILLIGHT = 0xff2a1c;
+const BEAM_LEN = 9, BEAM_W = 4.2;       // m: pool of the headlights on the track ahead
 
 export class Trams {
   constructor(stage, airport, labels, surfaceAt) {
@@ -35,6 +42,44 @@ export class Trams {
     this.tracks = new TrackIndex(airport.lines.filter((l) => l.k === 'tram' && l.t?.tunnel !== 'yes'));
     this.mat = stage.toon(0xffffff, { vertexColors: true });
     this.geo = [carGeometry(CAR_LENS[0], 'head'), carGeometry(CAR_LENS[1], 'middle'), carGeometry(CAR_LENS[2], 'tail')];
+    this._initLamps();
+  }
+
+  _initLamps() {
+    const pts = (x, hex, k) => {
+      const c = new THREE.Color(hex).multiplyScalar(k);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([x, LAMP_Y, -LAMP_Z, x, LAMP_Y, LAMP_Z], 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute([c.r, c.g, c.b, c.r, c.g, c.b], 3));
+      return geo;
+    };
+    this.headGeo = pts(LAMP_X, HEADLIGHT, 1);
+    this.tailGeo = pts(-LAMP_X, TAILLIGHT, 0.85);
+    this.headMat = makeGlowMaterial();
+    this.tailMat = makeGlowMaterial();
+    this.beamMat = new THREE.MeshBasicMaterial({
+      map: radialTexture([[0, 0.8], [0.5, 0.45], [1, 0]]), color: HEADLIGHT,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false, opacity: 0,
+    });
+    // flat on the track, from just in front of the nose forwards
+    this.beamGeo = new THREE.PlaneGeometry(BEAM_LEN, BEAM_W).rotateX(-Math.PI / 2).translate(LAMP_X + BEAM_LEN * 0.42, 0.06, 0);
+    this.lampsOn = 0;
+  }
+
+  /** Head and tail lights; on: 0…1 (twilight sensor), viewHeight: visible world height in metres. */
+  setLights(on, viewHeight) {
+    this.lampsOn = on;
+    const pxPerM = this.stage.renderer.domElement.clientHeight / viewHeight;
+    const dpr = Math.min(window.devicePixelRatio, 2);
+    this.headMat.uniforms.on.value = on;
+    this.headMat.uniforms.px.value = THREE.MathUtils.clamp(2.2 * pxPerM, 3.5, 30) * dpr;
+    this.headMat.uniforms.halo.value = 1.0;
+    this.tailMat.uniforms.on.value = on * 0.9;
+    this.tailMat.uniforms.px.value = THREE.MathUtils.clamp(1.7 * pxPerM, 3, 22) * dpr;
+    this.tailMat.uniforms.halo.value = 0.9;
+    this.beamMat.opacity = on * 0.5;
+    for (const tram of this.trams.values()) tram.lamps.visible = on > 0.001;
   }
 
   start() {
@@ -71,13 +116,22 @@ export class Trams {
       root.add(car);
       cars.push(car);
     }
+    // lamps ride on the first and last section
+    const head = new THREE.Points(this.headGeo, this.headMat), tail = new THREE.Points(this.tailGeo, this.tailMat);
+    const beam = new THREE.Mesh(this.beamGeo, this.beamMat);
+    for (const o of [head, tail, beam]) { o.layers.set(LIGHT_LAYER); o.frustumCulled = false; o.renderOrder = 5; }
+    beam.renderOrder = 3;
+    cars[0].add(head, beam);
+    cars[2].add(tail);
+    const lamps = { set visible(v) { head.visible = tail.visible = beam.visible = v; } };
+    lamps.visible = this.lampsOn > 0.001;
     root.visible = false;
     this.group.add(root);
     const label = document.createElement('div');
     label.className = 'tram-label';
     label.style.display = 'none';
     this.labels.appendChild(label);
-    return { trip, path: buildPath(trip), root, cars, label, screen: null, state: null };
+    return { trip, path: buildPath(trip), root, cars, lamps, label, screen: null, state: null };
   }
 
   _remove(id, tram) {

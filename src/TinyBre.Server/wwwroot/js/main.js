@@ -150,6 +150,7 @@ async function main() {
     traffic.updateLights(now / 1000, env.night);
     const dusk = 1 - THREE.MathUtils.smoothstep(env.sunElev, -3, 1); // twilight sensor
     streetLights.update(dusk, stage.view.height);
+    trams.setLights(dusk, stage.view.height);
     // apron floodlights: dimmed in the quiet night hours unless traffic is expected
     floodlights.update(dusk * (lighting.quiet ? Math.max(0.25, lighting.target) : 1), stage.view.height);
     stage.render();
