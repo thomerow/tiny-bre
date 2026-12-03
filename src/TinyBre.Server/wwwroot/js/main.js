@@ -4,6 +4,7 @@ import { buildGround } from './ground.js';
 import { loadLod2, buildOsmBuildings } from './buildings.js';
 import { Traffic } from './traffic.js';
 import { Ui } from './ui.js';
+import { Compass } from './compass.js';
 import { sunPosition } from './sun.js';
 import { createDemo, standsFrom } from './demo.js';
 import { AirfieldLights } from './lights.js';
@@ -30,6 +31,7 @@ async function main() {
   const env = { night: 0, lowVis: 0, runway: '26' };
 
   const ui = new Ui(document.getElementById('ui'));
+  const compass = new Compass(document.getElementById('ui'), stage);
   loading.classList.add('done');
   setTimeout(() => loading.remove(), 500);
   const traffic = new Traffic(stage, airport.box, document.getElementById('labels'));
@@ -99,6 +101,7 @@ async function main() {
     airfieldLights.update(now / 1000, { night: lightsOn, runway: env.runway, viewHeight: stage.view.height });
     traffic.updateLights(now / 1000, env.night);
     stage.render();
+    compass.update();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

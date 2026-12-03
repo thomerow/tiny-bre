@@ -242,3 +242,48 @@ button.link.active { background: var(--accent); }
   }
   .card .close { top: 4px; right: 4px; padding: 6px 10px; font-size: 26px; }
 }
+
+/* ---------- floating compass rose (top right), tilted and turned with the camera ---------- */
+.compass {
+  --size: 112px; --r: 47px;
+  pointer-events: auto;
+  position: absolute; top: 10px; right: 10px;
+  width: var(--size); height: var(--size);
+  padding: 0; border: none; background: none; cursor: pointer;
+  perspective: 420px;
+  -webkit-tap-highlight-color: transparent;
+}
+#ui:not(.ready) .compass { visibility: hidden; }
+.compass-plane, .compass-float { position: absolute; inset: 0; transform-style: preserve-3d; }
+.compass-plane { transform: rotateX(var(--a, 48deg)) rotateZ(calc(var(--h, 0deg) * -1)); }
+.compass-float { animation: compass-bob 3.4s ease-in-out infinite; }
+@keyframes compass-bob {
+  0%, 100% { transform: translateZ(9px); }
+  50% { transform: translateZ(15px); }
+}
+.compass-disc, .compass-star, .compass-edge { position: absolute; inset: 12%; }
+.compass-disc svg, .compass-star svg { display: block; width: 100%; height: 100%; }
+.compass-edge { border-radius: 50%; background: var(--ink); transform: translateZ(var(--z)) scale(0.8); }
+.compass-star { transform: translateZ(5px); }
+.compass-shadow {
+  position: absolute; inset: 16%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(43, 34, 51, 0.38), rgba(43, 34, 51, 0));
+  transform: translateZ(-4px);
+}
+/* letters stand upright facing the viewer: undo the plane's turn and tilt */
+.compass-letter {
+  position: absolute; width: 20px; height: 20px;
+  left: calc(50% + var(--x) * var(--r) - 10px); top: calc(50% + var(--y) * var(--r) - 10px);
+  font-size: 16px; font-weight: 900; line-height: 20px; text-align: center; color: var(--ink);
+  -webkit-text-stroke: 4px var(--paper); paint-order: stroke fill;
+  transform: translateZ(7px) rotateZ(var(--h, 0deg)) rotateX(calc(var(--a, 48deg) * -1));
+}
+.compass-letter.north { color: #c8352b; }
+.compass:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; border-radius: 50%; }
+@media (max-width: 640px) {
+  .compass { --size: 88px; --r: 37px; top: calc(6px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); }
+  .compass-letter { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compass-float { animation: none; transform: translateZ(12px); }
+}
