@@ -39,15 +39,15 @@ export const LINE_STYLE = {
   ditch:       { color: 0x7fd0ee, layer: 5, minWidth: 2.5 },
   track:       { color: 0xe7d6b0, layer: 9, casing: 0xb79f78, under: true },
   path:        { color: 0xfaf5ea, layer: 9, casing: 0xc9bca5, under: true },
-  pedestrian:  { color: 0xfaf5ea, layer: 10, casing: 0xa99c88 },
-  service:     { color: 0xffffff, layer: 10, casing: 0x8a8290, under: true },
-  residential: { color: 0xffffff, layer: 11, casing: 0x77707e },
-  tertiary:    { color: 0xfff6c4, layer: 12, casing: 0x77707e },
-  secondary:   { color: 0xffeb9c, layer: 12, casing: 0x77707e },
-  primary:     { color: 0xffd97a, layer: 13, casing: 0x6b6472 },
-  link:        { color: 0xffcf6b, layer: 13, casing: 0x6b6472 },
-  trunk:       { color: 0xffc35c, layer: 14, casing: 0x5f5866 },
-  motorway:    { color: 0xffab4a, layer: 14, casing: 0x5f5866 },
+  pedestrian:  { color: 0xebe5d8, layer: 10, casing: 0xa99c88 },
+  service:     { color: 0xb6b8be, layer: 10, casing: 0x7f7a86, under: true },
+  residential: { color: 0xaaacb3, layer: 11, casing: 0x726c79 },
+  tertiary:    { color: 0xa0a2aa, layer: 12, casing: 0x6b6572, markings: 'urban' },
+  secondary:   { color: 0x9b9da5, layer: 12, casing: 0x6b6572, markings: 'urban' },
+  primary:     { color: 0x9699a1, layer: 13, casing: 0x645e6b, markings: 'urban' },
+  link:        { color: 0x91939c, layer: 13, casing: 0x645e6b, markings: 'motorway' },
+  trunk:       { color: 0x8e9099, layer: 14, casing: 0x5c5663, markings: 'motorway' },
+  motorway:    { color: 0x8b8d96, layer: 14, casing: 0x5c5663, markings: 'motorway' },
   rail:        { color: 0x8d8494, layer: 15, ties: 0xffffff },
   tram:        { color: 0xa0315a, layer: 15 },   // BSAG line 6 runs on these
   taxilane:    { color: 0x9ea2ab, layer: 16 },
@@ -74,6 +74,12 @@ export const BUILDING_COLORS = {
 export const LAYER_HEIGHT = 0.1;
 export const SUBLAYER_HEIGHT = 0.02;
 export const GROUND_TOP = 21 * LAYER_HEIGHT; // highest ground layer (markings); vehicles stand on this
+
+// Road markings (German style): white, slightly wider than real (0.12-0.3 m) to stay visible
+export const ROAD_MARKING = 0xf4f4f0;
+export const MARKING_LINE_W = 0.35;
+// dash/gap in metres: motorway lane lines 6/12, urban centre and lane lines 3/6
+export const MARKING_DASH = { motorway: [6, 12], urban: [3, 6] };
 
 export function shade(hex, f) {
   const r = Math.min(255, ((hex >> 16) & 255) * f);

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { FlatBuilder, pointInRing, ringArea } from './meshbuilder.js';
-import { AREA_STYLE, LINE_STYLE, LAYER_HEIGHT, SUBLAYER_HEIGHT, MARKING_WHITE, MARKING_YELLOW, SOIL, SOIL_DARK, shade } from './style.js';
+import { planBridges, buildBridges } from './bridges.js';
+import { markingsFor, offsetPolyline, subPolyline, polylineLength, junctionTrims } from './roads.js';
+import { AREA_STYLE, LINE_STYLE, LAYER_HEIGHT, SUBLAYER_HEIGHT, ROAD_MARKING, MARKING_LINE_W, MARKING_WHITE, MARKING_YELLOW, SOIL, SOIL_DARK, shade } from './style.js';
 
 const LINE_LAYER_BASE = 9;      // line layers sit above all area layers
 const MARKING_LAYER = 20;
@@ -39,13 +41,22 @@ export function buildGround(data, toonMaterial) {
   }
 
   // --- lines (roads with casing, rails, water, aeroways) -----------------------------
-  const lines = data.lines.filter((l) => LINE_STYLE[l.k] && l.t?.tunnel !== 'yes' && l.t?.tunnel !== 'building_passage');
+  // bridges are built in 3D (bridges.js) instead of being painted on the ground
+  const bridges = planBridges(data);
+  const lines = data.lines.filter((l) => LINE_STYLE[l.k] && l.t?.tunnel !== 'yes' && l.t?.tunnel !== 'building_passage' && !bridges.lines.has(l));
   lines.sort((a, b) => LINE_STYLE[a.k].layer - LINE_STYLE[b.k].layer);
 
   // casings first so every road fill sits on top of every casing (clean junctions).
   // Minor roads ("under") are drawn below apron/taxiway areas: airside service roads
   // on the apron are just paint there, and the paved area should win.
   const baseOf = (s) => (s.under ? lh(5) + LAYER_TOP - 0.01 : lh(LINE_LAYER_BASE));
+  // height of a line kind's fill (road surface)
+  const fillHeight = (k) => {
+    const s = LINE_STYLE[k];
+    if (k === 'taxiway' || k === 'taxilane') return lh(7) + LAYER_TOP;
+    if (k === 'runway' || k === 'stopway') return lh(8) + LAYER_TOP;
+    return s.under ? lh(5) + LAYER_TOP : lh(LINE_LAYER_BASE + 1) + (s.layer - LINE_LAYER_BASE) * 0.01;
+  };
   for (const l of lines) {
     const s = LINE_STYLE[l.k];
     if (s.casing) fb.line(l.p, l.w + 2.2, baseOf(s), s.casing);
@@ -53,7 +64,7 @@ export function buildGround(data, toonMaterial) {
   for (const l of lines) {
     const s = LINE_STYLE[l.k];
     const w = Math.max(l.w, s.minWidth ?? 0);
-    const h = s.under ? lh(5) + LAYER_TOP : lh(LINE_LAYER_BASE + 1) + (s.layer - LINE_LAYER_BASE) * 0.01;
+    const h = fillHeight(l.k);
     if (l.k === 'rail') {
       fb.line(l.p, w, h, s.color);
       fb.dashed(l.p, w * 0.45, 2.5, 2.5, h + 0.005, s.ties);
@@ -66,6 +77,23 @@ export function buildGround(data, toonMaterial) {
       fb.line(l.p, w, lh(8) + LAYER_TOP, s.color, { caps: false });
     } else {
       fb.line(l.p, w, h, s.color);
+    }
+  }
+
+  // road markings just above their own road surface: higher-class roads (drawn 1 cm
+  // higher) cover them at crossings; gaps at junction ends keep lines off the crossing
+  const trimsOf = junctionTrims(lines);
+  for (const l of lines) {
+    const marks = markingsFor(l);
+    if (marks.length === 0) continue;
+    const [t0, t1] = trimsOf(l);
+    const part = subPolyline(l.p, t0, polylineLength(l.p) - t1);
+    if (!part) continue;
+    const h = fillHeight(l.k) + 0.004;
+    for (const m of marks) {
+      const p = offsetPolyline(part, m.off);
+      if (m.dash) fb.dashed(p, MARKING_LINE_W, m.dash, m.gap, h, ROAD_MARKING);
+      else fb.line(p, MARKING_LINE_W, h, ROAD_MARKING, { caps: false, joins: false });
     }
   }
 
@@ -87,6 +115,8 @@ export function buildGround(data, toonMaterial) {
   group.add(groundMesh);
 
   for (const d of decals) group.add(d);
+
+  group.add(buildBridges(bridges, fillHeight, toonMaterial));
 
   // --- diorama base -----------------------------------------------------------------
   group.add(dioramaBase(data.box));

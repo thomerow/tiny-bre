@@ -21,7 +21,7 @@ async function main() {
   window.tinybre = { stage }; // handy for debugging in the console
 
   const toonVertex = stage.toon(0xffffff, { vertexColors: true });
-  stage.scene.add(buildGround(airport, (c) => stage.toon(c)));
+  stage.scene.add(buildGround(airport, (c, o) => stage.toon(c, o)));
   stage.scene.add(buildOsmBuildings(airport.buildings, toonVertex));
   loadLod2(toonVertex).then((mesh) => stage.scene.add(mesh));
 

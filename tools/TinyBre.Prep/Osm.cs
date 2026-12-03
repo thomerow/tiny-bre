@@ -115,7 +115,7 @@ public static class Osm
             {
                 var pts = open ?? [.. rings[0], rings[0][0]];
                 foreach (var part in Geometry.ClipLine(pts, box))
-                    lines.Add(new LineFeature(lk.Value.Kind, LineWidth(tags, lk.Value.Width), part, tags));
+                    lines.Add(new LineFeature(lk.Value.Kind, LineWidth(tags, lk.Value.Kind, lk.Value.Width), part, tags));
             }
         }
         return (areas, lines, points, buildings);
@@ -267,10 +267,31 @@ public static class Osm
         return null;
     }
 
-    static double LineWidth(Dictionary<string, string> t, double fallback)
+    // Carriageway width per lane (m) and extra width (shoulders, gutters) for roads
+    static readonly Dictionary<string, (double Lane, double Extra)> LaneWidths = new()
+    {
+        ["motorway"] = (3.75, 3.0),   // incl. hard shoulder
+        ["trunk"] = (3.5, 1.5),
+        ["link"] = (3.75, 1.5),
+        ["primary"] = (3.25, 1.0),
+        ["secondary"] = (3.25, 1.0),
+        ["tertiary"] = (3.0, 1.0),
+        ["residential"] = (2.75, 0.5),
+    };
+
+    static double LineWidth(Dictionary<string, string> t, string kind, double fallback)
     {
         if (t.TryGetValue("width", out var w) && double.TryParse(w.Replace(" m", "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 200)
             return v;
+        // Roads: from the lane count, so dual carriageways are not drawn as wide as the whole road
+        if (LaneWidths.TryGetValue(kind, out var lw))
+        {
+            var oneway = t.GetValueOrDefault("oneway") is "yes" or "1" or "-1" || kind is "motorway" or "link";
+            var lanes = t.TryGetValue("lanes", out var l) && int.TryParse(l.Split(';')[0], out var n) && n is > 0 and < 12
+                ? n
+                : kind == "link" ? 1 : oneway && kind != "motorway" ? 1 : 2;
+            return lanes * lw.Lane + lw.Extra;
+        }
         return fallback;
     }
 
@@ -318,7 +339,7 @@ public static class Osm
             return a;
         }
         string[] keepTags = ["ref", "name", "surface", "aeroway", "highway", "bridge", "tunnel", "layer", "building", "operator",
-            "navigationaid", "light:colour", "light:direction"];
+            "navigationaid", "light:colour", "light:direction", "oneway", "lanes"];
         JsonObject Tags(Dictionary<string, string> t)
         {
             var o = new JsonObject();
