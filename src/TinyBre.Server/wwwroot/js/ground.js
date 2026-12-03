@@ -199,6 +199,54 @@ function dioramaBase([minX, minY, maxX, maxY]) {
   return mesh;
 }
 
+const TREE_SPACING = { forest: 11, scrub: 16, park: 26, cemetery: 18 };
+const MAX_SCATTER_PARK_M2 = 50_000;
+const MASK_RES = 2; // metres per mask pixel
+
+// Where scattered trees must not grow (areas by kind, lines get their width plus a margin)
+const NO_TREE_AREAS = new Set(['water', 'pitch', 'parking', 'apron', 'taxiway', 'runway', 'helipad']);
+const NO_TREE_LINE_MARGIN = 3;
+
+/**
+ * Rasterises water, paved and built-up surfaces into a coarse mask (2D canvas) and returns
+ * a lookup (x, y in local metres) → true if no tree should be placed there.
+ */
+function treeMask(data) {
+  const [minX, minY, maxX, maxY] = data.box;
+  const w = Math.ceil((maxX - minX) / MASK_RES), h = Math.ceil((maxY - minY) / MASK_RES);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.setTransform(1 / MASK_RES, 0, 0, -1 / MASK_RES, -minX / MASK_RES, maxY / MASK_RES); // y up
+  g.fillStyle = g.strokeStyle = '#000';
+  g.lineCap = g.lineJoin = 'round';
+
+  const ringPath = (r) => {
+    g.moveTo(r[0], r[1]);
+    for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]);
+    g.closePath();
+  };
+  const fillRings = (rings) => { g.beginPath(); rings.forEach(ringPath); g.fill('evenodd'); };
+
+  for (const a of data.areas) if (NO_TREE_AREAS.has(a.k)) fillRings(a.r);
+  for (const b of data.buildings ?? []) fillRings(b.r);
+  for (const l of data.lines) {
+    if (!LINE_STYLE[l.k] || l.k === 'stand_line') continue;
+    g.lineWidth = Math.max(l.w, LINE_STYLE[l.k].minWidth ?? 0) + 2 * NO_TREE_LINE_MARGIN;
+    g.beginPath();
+    g.moveTo(l.p[0], l.p[1]);
+    for (let i = 2; i < l.p.length; i += 2) g.lineTo(l.p[i], l.p[i + 1]);
+    g.stroke();
+  }
+
+  const alpha = g.getImageData(0, 0, w, h).data;
+  return (x, y) => {
+    const px = Math.floor((x - minX) / MASK_RES), py = Math.floor((maxY - y) / MASK_RES);
+    if (px < 0 || py < 0 || px >= w || py >= h) return true;
+    return alpha[(py * w + px) * 4 + 3] > 0;
+  };
+}
+
 /**
  * Overlapping areas of the same layer (pitch inside a sports centre, commercial on farmland)
  * would sit at exactly the same height and z-fight. Each area gets a nesting level one above
@@ -252,7 +300,7 @@ function ringsOverlap(r1, r2) {
   return test(r1, r2) || test(r2, r1);
 }
 
-/** Lollipop trees: OSM single trees plus a jittered scatter inside forests and parks. */
+/** Lollipop trees: OSM single trees plus a jittered scatter inside forests, scrub and small parks. */
 function buildTrees(data, toonMaterial) {
   const spots = [];
   for (const p of data.points) if (p.k === 'tree') spots.push([p.x, p.y, 1]);
@@ -260,17 +308,22 @@ function buildTrees(data, toonMaterial) {
   // deterministic pseudo-random so the forest looks the same on every load
   let seed = 1234567;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const blocked = treeMask(data);
 
   for (const a of data.areas) {
-    const spacing = a.k === 'forest' ? 11 : a.k === 'scrub' ? 16 : a.k === 'park' ? 22 : a.k === 'cemetery' ? 18 : 0;
+    const spacing = TREE_SPACING[a.k];
     if (!spacing) continue;
     const outer = a.r[0];
+    // Large parks are mostly meadow (e.g. "Park Links der Weser", 176 ha incl. the Ochtum);
+    // their woods are mapped separately in OSM.
+    if (a.k === 'park' && Math.abs(ringArea(outer)) > MAX_SCATTER_PARK_M2) continue;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < outer.length; i += 2) { x0 = Math.min(x0, outer[i]); x1 = Math.max(x1, outer[i]); y0 = Math.min(y0, outer[i + 1]); y1 = Math.max(y1, outer[i + 1]); }
     for (let x = x0; x <= x1; x += spacing)
       for (let y = y0; y <= y1; y += spacing) {
         const px = x + (rnd() - 0.5) * spacing * 0.8, py = y + (rnd() - 0.5) * spacing * 0.8;
-        if (pointInRing(px, py, outer)) spots.push([px, py, a.k === 'scrub' ? 0.6 : 0.8 + rnd() * 0.5]);
+        const size = a.k === 'scrub' ? 0.6 : 0.8 + rnd() * 0.5;
+        if (pointInRing(px, py, outer) && !blocked(px, py)) spots.push([px, py, size]);
       }
   }
 
