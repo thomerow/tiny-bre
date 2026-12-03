@@ -165,6 +165,18 @@ export class AirfieldLights {
 
 /** Navigation lights for one aircraft model, placed from its bounding box (model space). */
 export function aircraftLights(model, material) {
+  const n = model.userData.lamps;
+  if (n?.left) {
+    // positions from the model itself
+    const at = ([x, y, z], color, size, blink = 0) => ({ x, y, z, color, size, blink });
+    const pts = new THREE.Points(lightGeometry([
+      at(n.left, COLORS.red, 7), at(n.right, COLORS.green, 7), at(n.tail, COLORS.white, 6),
+      at(n.beacon, COLORS.red, 8, 1), at(n.left, 0xffffff, 11, 2), at(n.right, 0xffffff, 11, 2),
+    ], false), material);
+    pts.layers.set(LIGHT_LAYER);
+    pts.frustumCulled = false;
+    return pts;
+  }
   const box = new THREE.Box3().setFromObject(model);
   const tipX = (box.min.x + box.max.x) / 2 - (box.max.x - box.min.x) * 0.12;
   const list = [

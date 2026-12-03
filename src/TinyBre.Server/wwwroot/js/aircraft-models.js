@@ -230,6 +230,16 @@ export function buildAircraft(spec, livery, toon) {
     landing: [-1, 1].map((s) => [wingX + rootChord / 2 - sweep * lampD + 0.3, wingY + 0.3, s * lampD]),
     taxi: [[L * 0.04 + bodyLen / 2 + r * 1.2, gearH + r * 0.7, 0]],
   };
+  // navigation lights: wingtips (left = -z red, right = +z green; the dihedral lifts the tips),
+  // the end of the tail cone, and the beacon on top of the fuselage
+  const wingT = Math.max(0.25, r * 0.12);
+  const tipX = wingX + rootChord / 2 - sweep * (S / 2) - tipChord / 2;
+  // a little above and outside the tip, so the wing does not cover half of the glow
+  const tipY = wingY + wingT / 2 + (S / 2) * Math.sin(0.04) + 0.15;
+  lamps.left = [tipX, tipY, -(S / 2 + 0.2)];
+  lamps.right = [tipX, tipY, S / 2 + 0.2];
+  lamps.tail = [joint - Math.cos(rise) * tailLen - 0.2, r + gearH + Math.sin(rise) * tailLen, 0];
+  lamps.beacon = [L * 0.04, gearH + (kind === 'beluga' ? r * 3.7 : r * 2) + 0.15, 0];
   g.userData = { props, gear: gearGroup, length: L, rotor: null, lamps };
   for (const m of g.children) m.castShadow = true;
   return g;
@@ -258,7 +268,12 @@ function buildHeli(g, L, mat, gearH) {
   rotor.add(blade, blade.clone().rotateY(Math.PI / 2));
   rotor.position.set(L * 0.12, L * 0.34 + gearH, 0);
   g.add(rotor);
-  g.userData = { props: [], gear: null, length: L, rotor };
+  const lamps = {
+    left: [L * 0.12, L * 0.16 + gearH, -L * 0.15], right: [L * 0.12, L * 0.16 + gearH, L * 0.15],
+    tail: [-L * 0.56, L * 0.26 + gearH, 0], beacon: [L * 0.12, L * 0.31 + gearH, 0],
+    landing: [[L * 0.3, gearH + L * 0.06, 0]], taxi: [[L * 0.36, gearH + L * 0.12, 0]],
+  };
+  g.userData = { props: [], gear: null, length: L, rotor, lamps };
   for (const m of g.children) m.castShadow = true;
   return g;
 }
