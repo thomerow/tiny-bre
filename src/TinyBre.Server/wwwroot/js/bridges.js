@@ -7,9 +7,9 @@ import { markingsFor, miterNormal, pointKey } from './roads.js';
 // flat ground (ground.js).
 
 const OVER_TRAFFIC = 6.5;   // deck height per OSM layer above roads and railways (m)
-const OVER_RIVER = 3.5;
-const OVER_STREAM = 1.2;
-const LOW = 0.9;            // bridges over nothing mapped (small culverts, field paths)
+const OVER_RIVER = 1.8;    // Bremen is flat: river bridges barely rise above the banks
+const OVER_STREAM = 0.9;
+const LOW = 0.6;            // bridges over nothing mapped (small culverts, field paths)
 const BOARDWALK = 0.4;
 const DECK = 1.3;           // deck thickness
 const PARAPET_H = 0.9, PARAPET_W = 0.35;
@@ -19,6 +19,7 @@ const STEP = 6;             // densify bridge lines so ramps can bend smoothly
 const CONCRETE = 0xd9d4cb, CONCRETE_SIDE = 0xc9c3b9, PIER = 0xbdb7ad;
 const TRAFFIC = new Set(['motorway', 'trunk', 'link', 'primary', 'secondary', 'tertiary', 'residential', 'service', 'pedestrian', 'track', 'path', 'rail', 'tram']);
 const RIVER = new Set(['river', 'canal']);
+const FOOT = new Set(['path', 'track', 'pedestrian']); // only these arch over water
 const STREAM = new Set(['stream', 'ditch']);
 
 export const isBridge = (l) => l.t?.bridge && l.t.bridge !== 'no' && LINE_STYLE[l.k] && !RIVER.has(l.k) && !STREAM.has(l.k);
@@ -45,7 +46,10 @@ export function planBridges(data) {
   const clearance = new Map();
   for (const b of bridges) {
     const layer = layerOf(b);
-    let h = b.t.bridge === 'boardwalk' ? BOARDWALK : LOW;
+    // road and rail bridges stay at road level unless they cross traffic (in flat Bremen they
+    // barely rise over the water); foot bridges get a small arch
+    const foot = FOOT.has(b.k);
+    let h = !foot ? 0 : b.t.bridge === 'boardwalk' ? BOARDWALK : LOW;
     for (let i = 0; i < b.p.length / 2 - 1; i++) {
       const ax = b.p[2 * i], ay = b.p[2 * i + 1], bx = b.p[2 * i + 2], by = b.p[2 * i + 3];
       cellsOf(ax, ay, bx, by, (k) => {
@@ -54,12 +58,19 @@ export function planBridges(data) {
           if (isBridge(o) && layerOf(o) >= layer) continue; // same level or above: not under us
           if (!segmentsCross(ax, ay, bx, by, cx, cy, dx, dy)) continue;
           if (TRAFFIC.has(o.k)) h = Math.max(h, OVER_TRAFFIC * (isBridge(o) ? layer : Math.max(1, layer)));
-          else if (RIVER.has(o.k)) h = Math.max(h, OVER_RIVER);
-          else h = Math.max(h, OVER_STREAM);
+          else if (foot) h = Math.max(h, RIVER.has(o.k) ? OVER_RIVER : OVER_STREAM);
         }
       });
     }
     clearance.set(b, h);
+  }
+
+  // sidewalks and cycle tracks on a flat road bridge stay flat with it
+  const flatRoads = bridges.filter((b) => !FOOT.has(b.k) && clearance.get(b) === 0);
+  for (const b of bridges) {
+    if (!FOOT.has(b.k) || clearance.get(b) === 0) continue;
+    const n = b.p.length / 2, mx = (b.p[0] + b.p[2 * n - 2]) / 2, my = (b.p[1] + b.p[2 * n - 1]) / 2;
+    if (flatRoads.some((r) => distToPolyline(mx, my, r.p) < r.w / 2 + 6)) clearance.set(b, 0);
   }
 
   // bridge ways sharing an end point are one structure (OSM splits long viaducts)
@@ -79,6 +90,16 @@ export function planBridges(data) {
   return { lines: new Set(bridges), bridges, heightOf, box: data.box };
 }
 
+function distToPolyline(x, y, p) {
+  let best = Infinity;
+  for (let i = 0; i < p.length / 2 - 1; i++) {
+    const ax = p[2 * i], ay = p[2 * i + 1], dx = p[2 * i + 2] - ax, dy = p[2 * i + 3] - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+  }
+  return best;
+}
+
 /** Proper crossing (touching end points do not count: connected ways share them). */
 function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
   const rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy;
@@ -93,7 +114,7 @@ function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
  * Builds the bridge meshes. baseHeight(kind) is the height of that kind's flat road surface,
  * which the ramps run down to.
  */
-export function buildBridges(plan, baseHeight, toonMaterial) {
+export function buildBridges(plan, baseHeight, waterTop) {
   const group = new THREE.Group();
   group.name = 'bridges';
   if (plan.bridges.length === 0) return group;
@@ -120,13 +141,13 @@ export function buildBridges(plan, baseHeight, toonMaterial) {
   const free = [...endUse].filter(([k, n]) => n === 1 && !edgeEnds.has(k)).map(([k]) => k);
   const distToEnd = dijkstra(adj, free);
 
-  // --- geometry ---------------------------------------------------------------------------
-  const geo = new GeometryBuilder();
-  for (const { l, pts } of paths) {
-    const style = LINE_STYLE[l.k];
+  // --- heights and outlines -----------------------------------------------------------------
+  for (const path of paths) {
+    const { l, pts } = path;
     const H = plan.heightOf.get(l);
     const ramp = THREE.MathUtils.clamp(H * 9, 6, 70);
-    const base = baseHeight(l.k);
+    // ends sit on their ground road, but never below water drawn as a line (rivers, ditches)
+    const base = Math.max(baseHeight(l.k), waterTop + 0.03);
     for (const p of pts) {
       const d = distToEnd.get(pointKey(p.x, p.y)) ?? Infinity;
       const t = Math.min(1, d / ramp);
@@ -135,18 +156,36 @@ export function buildBridges(plan, baseHeight, toonMaterial) {
     }
     const flat = pts.flatMap((p) => [p.x, p.y]);
     pts.forEach((p, i) => { [p.nx, p.ny] = miterNormal(flat, i); });
+    path.fillHalf = l.w / 2;
+    path.half = path.fillHalf + (LINE_STYLE[l.k].casing ? 1.1 : 0.6) + PARAPET_W;
+  }
 
-    const fillHalf = l.w / 2;
-    const half = fillHalf + (style.casing ? 1.1 : 0.6) + PARAPET_W;
+  // parapets are left out where they would stand on another deck's carriageway at the same
+  // level (slip roads merging into a bridge, ways crossing each other on one structure)
+  const onOtherDeck = deckLookup(paths);
+
+  // --- geometry ---------------------------------------------------------------------------
+  const geo = new GeometryBuilder();
+  for (const path of paths) {
+    const { l, pts, fillHalf, half } = path;
+    const style = LINE_STYLE[l.k];
+
+    // segment filter: keep a segment's piece at lateral offset o unless it lies on another deck
+    const keepAt = (o) => (i) => {
+      const a = pts[i], b = pts[i + 1];
+      const x = (a.x + b.x) / 2 + ((a.nx + b.nx) / 2) * o, y = (a.y + b.y) / 2 + ((a.ny + b.ny) / 2) * o;
+      return !onOtherDeck(path, x, y, (a.h + b.h) / 2);
+    };
 
     // deck top (concrete edge strips), road surface, parapets, outer faces
     geo.band(pts, -half, half, 0, CONCRETE, 'up');
     geo.band(pts, -fillHalf, fillHalf, 0.03, style.color, 'up');
     for (const side of [1, -1]) {
       const outer = side * half, inner = side * (half - PARAPET_W);
-      geo.wall(pts, inner, 0, PARAPET_H, CONCRETE, -side);           // inner parapet face
-      geo.band(pts, Math.min(inner, outer), Math.max(inner, outer), PARAPET_H, CONCRETE, 'up');
-      geo.wall(pts, outer, -DECK, PARAPET_H, CONCRETE_SIDE, side);  // outer face incl. deck edge
+      const keep = keepAt(side * (half - PARAPET_W / 2));
+      geo.wall(pts, inner, 0, PARAPET_H, CONCRETE, -side, keep);           // inner parapet face
+      geo.band(pts, Math.min(inner, outer), Math.max(inner, outer), PARAPET_H, CONCRETE, 'up', null, keep);
+      geo.wall(pts, outer, -DECK, PARAPET_H, CONCRETE_SIDE, side, keep);  // outer face incl. deck edge
     }
 
     // what runs on the deck
@@ -154,7 +193,7 @@ export function buildBridges(plan, baseHeight, toonMaterial) {
     else if (l.k === 'tram') geo.band(pts, -l.w * 0.25, l.w * 0.25, 0.05, style.color, 'up');
     else {
       for (const m of markingsFor(l))
-        geo.band(pts, m.off - MARKING_LINE_W / 2, m.off + MARKING_LINE_W / 2, 0.05, ROAD_MARKING, 'up', m.dash ? [m.dash, m.gap] : null);
+        geo.band(pts, m.off - MARKING_LINE_W / 2, m.off + MARKING_LINE_W / 2, 0.05, ROAD_MARKING, 'up', m.dash ? [m.dash, m.gap] : null, keepAt(m.off));
     }
 
     // cut face where the deck leaves the model
@@ -172,11 +211,39 @@ export function buildBridges(plan, baseHeight, toonMaterial) {
     }
   }
 
-  const mesh = new THREE.Mesh(geo.build(), toonMaterial(0xffffff, { vertexColors: true }));
+  // same material as the flat ground, so asphalt on and off the bridge matches
+  const mesh = new THREE.Mesh(geo.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
   mesh.name = 'bridge-decks';
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
   return group;
+}
+
+/** (path, x, y, h) → whether the point lies on the carriageway of another deck at about height h. */
+function deckLookup(paths) {
+  const CELL = 30, grid = new Map();
+  for (const path of paths) {
+    const { pts } = path;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], r = path.fillHalf;
+      for (let cx = Math.floor((Math.min(a.x, b.x) - r) / CELL); cx <= Math.floor((Math.max(a.x, b.x) + r) / CELL); cx++)
+        for (let cy = Math.floor((Math.min(a.y, b.y) - r) / CELL); cy <= Math.floor((Math.max(a.y, b.y) + r) / CELL); cy++) {
+          const k = `${cx},${cy}`;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push([path, a, b]);
+        }
+    }
+  }
+  return (self, x, y, h) => {
+    for (const [path, a, b] of grid.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
+      if (path === self) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / len2));
+      if (Math.abs(a.h + (b.h - a.h) * t - h) > 1.5) continue;
+      if (Math.hypot(x - a.x - dx * t, y - a.y - dy * t) < path.fillHalf + 0.3) return true;
+    }
+    return false;
+  };
 }
 
 function densify(p) {
@@ -263,10 +330,11 @@ class GeometryBuilder {
    * Horizontal strip between lateral offsets o1…o2 (left normal), dz above the deck. With a
    * dash pattern [dash, gap] only the dashes are drawn.
    */
-  band(pts, o1, o2, dz, hex, _up, dash = null) {
+  band(pts, o1, o2, dz, hex, _up, dash = null, keep = null) {
     const up = [0, 1, 0];
     const corner = (p, o) => [p.x + p.nx * o, p.h + dz, -(p.y + p.ny * o)];
     for (let i = 0; i < pts.length - 1; i++) {
+      if (keep && !keep(i)) continue;
       const a = pts[i], b = pts[i + 1];
       const pieces = dash ? dashPieces(a.s, b.s, dash) : [[0, 1]];
       for (const [t0, t1] of pieces) {
@@ -277,8 +345,9 @@ class GeometryBuilder {
   }
 
   /** Vertical face at lateral offset o from dz0 to dz1 relative to the deck, facing side (±1 = left/right). */
-  wall(pts, o, dz0, dz1, hex, side) {
+  wall(pts, o, dz0, dz1, hex, side, keep = null) {
     for (let i = 0; i < pts.length - 1; i++) {
+      if (keep && !keep(i)) continue;
       const a = pts[i], b = pts[i + 1];
       const at = (p, dz) => [p.x + p.nx * o, Math.max(0, p.h + dz), -(p.y + p.ny * o)];
       const want = [a.nx * side, 0, -a.ny * side];

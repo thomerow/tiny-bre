@@ -116,7 +116,8 @@ export function buildGround(data, toonMaterial) {
 
   for (const d of decals) group.add(d);
 
-  group.add(buildBridges(bridges, fillHeight, toonMaterial));
+  const waterTop = Math.max(...['river', 'canal', 'stream', 'ditch'].map(fillHeight));
+  group.add(buildBridges(bridges, fillHeight, waterTop));
 
   // --- diorama base -----------------------------------------------------------------
   group.add(dioramaBase(data.box));
