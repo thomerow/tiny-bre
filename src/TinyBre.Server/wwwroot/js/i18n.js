@@ -82,7 +82,7 @@ const STRINGS = {
     controlsHintTouch: 'Swipe to pan · pinch to zoom · turn with two fingers to rotate · swipe two fingers up/down to tilt · tap an aircraft for details',
     sources: [
       ['Map data', '© OpenStreetMap contributors (ODbL)', 'https://www.openstreetmap.org/copyright'],
-      ['3D buildings (LoD2)', 'Landesamt GeoInformation Bremen (CC BY 4.0)', 'https://www.geo.bremen.de/'],
+      ['3D buildings (LoD2)', '© GeoBasis-DE / Landesamt GeoInformation Bremen 2026 (CC BY 4.0, simplified)', 'https://www.geo.bremen.de/'],
       ['Aircraft positions', 'adsb.fi, adsb.lol', 'https://adsb.fi'],
       ['Usual routes', 'VRS standing data via adsb.lol', 'https://www.adsb.lol'],
       ['Flight board', 'bremen-airport.com', 'https://www.bremen-airport.com/fluginfo/fluege/tagesflugplan'],
@@ -173,7 +173,7 @@ const STRINGS = {
     controlsHintTouch: 'Wischen zum Verschieben · Zwei-Finger-Zoom · mit zwei Fingern drehen · mit zwei Fingern hoch/runter wischen zum Kippen · Flugzeug antippen für Details',
     sources: [
       ['Kartendaten', '© OpenStreetMap-Mitwirkende (ODbL)', 'https://www.openstreetmap.org/copyright'],
-      ['3D-Gebäude (LoD2)', 'Landesamt GeoInformation Bremen (CC BY 4.0)', 'https://www.geo.bremen.de/'],
+      ['3D-Gebäude (LoD2)', '© GeoBasis-DE / Landesamt GeoInformation Bremen 2026 (CC BY 4.0, vereinfacht)', 'https://www.geo.bremen.de/'],
       ['Flugzeugpositionen', 'adsb.fi, adsb.lol', 'https://adsb.fi'],
       ['Übliche Strecken', 'VRS Standing Data über adsb.lol', 'https://www.adsb.lol'],
       ['Flugplan', 'bremen-airport.com', 'https://www.bremen-airport.com/fluginfo/fluege/tagesflugplan'],

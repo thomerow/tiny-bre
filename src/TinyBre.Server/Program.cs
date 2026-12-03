@@ -2,17 +2,23 @@ using TinyBre.Server.Live;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// How the operator of this instance can be reached (a URL or an e-mail address). It is sent in
+// the User-Agent of every upstream request; Transitous requires one (see README, "Configuration").
+var contact = builder.Configuration["TinyBre:Contact"]?.Trim();
+var userAgent = string.IsNullOrEmpty(contact)
+    ? "tiny-bre/0.1 (non-commercial hobby project)"
+    : $"tiny-bre/0.1 (non-commercial hobby project; {contact})";
+
 builder.Services.AddHttpClient("upstream", c =>
 {
     c.Timeout = TimeSpan.FromSeconds(10);
-    c.DefaultRequestHeaders.UserAgent.ParseAdd("tiny-bre/0.1 (non-commercial hobby visualisation)");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
 });
 
-// Transitous asks for a way of contact in the user agent
 builder.Services.AddHttpClient("transitous", c =>
 {
     c.Timeout = TimeSpan.FromSeconds(20);
-    c.DefaultRequestHeaders.UserAgent.ParseAdd("tiny-bre/0.1 (private hobby project; https://github.com/thomerow)");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = System.Net.DecompressionMethods.All });
 
 builder.Services.AddSingleton<LiveState>();
@@ -27,6 +33,9 @@ builder.Services.AddHostedService<TramPoller>();
 builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
 var app = builder.Build();
+
+if (string.IsNullOrEmpty(contact))
+    app.Logger.LogWarning("TinyBre:Contact is not set. Transitous asks for a way of contact in the User-Agent; set it in appsettings.json or via the environment variable TinyBre__Contact.");
 
 app.UseResponseCompression();
 app.UseDefaultFiles();
