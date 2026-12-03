@@ -22,6 +22,9 @@ A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the br
 - Lit windows at dusk and at night: a window grid per building category (houses warm, offices and
   public buildings cool white, the terminal mostly lit while the airport operates), with the share
   of lit windows following the time of day. Preview with `?sun=-15&clock=22:30`.
+- Street lights along lit OSM ways (warm white LED, glowing luminaires and pools of light, low-poly
+  masts close up; none airside) and apron floodlight masts at the apron edge in front of the stands,
+  switched by a twilight sensor and dimmed in the quiet night hours.
 - UI localized in de-DE and en-US.
 
 ## Running

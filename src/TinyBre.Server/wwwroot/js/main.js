@@ -12,6 +12,7 @@ import { AirfieldLights } from './lights.js';
 import { LightingSchedule } from './lighting.js';
 import { makeBuildingMaterial, windowShares } from './windows.js';
 import { StreetLights } from './streetlights.js';
+import { ApronFloodlights } from './floodlights.js';
 import { t } from './i18n.js';
 
 const ORIGIN = { lat: 53.0475, lon: 8.7867 };
@@ -63,6 +64,8 @@ async function main() {
     ...(lampParams.get('lampGlow') === 'strong' ? { glowScale: 2 } : {}),
   });
   window.tinybre.streetLights = streetLights;
+  const floodlights = new ApronFloodlights(stage, airport);
+  window.tinybre.floodlights = floodlights;
 
   const trams = new Trams(stage, airport, document.getElementById('labels'), ground.userData.surfaceAt);
   window.tinybre.trams = trams;
@@ -144,7 +147,10 @@ async function main() {
     lighting.on += Math.sign(lighting.target - lighting.on) * Math.min(Math.abs(lighting.target - lighting.on), dt * 0.5);
     airfieldLights.update(now / 1000, { on: lighting.on, level: lighting.level, rabbit: lighting.rabbit, runway: env.runway, viewHeight: stage.view.height });
     traffic.updateLights(now / 1000, env.night);
-    streetLights.update(1 - THREE.MathUtils.smoothstep(env.sunElev, -3, 1), stage.view.height); // twilight sensor
+    const dusk = 1 - THREE.MathUtils.smoothstep(env.sunElev, -3, 1); // twilight sensor
+    streetLights.update(dusk, stage.view.height);
+    // apron floodlights: dimmed in the quiet night hours unless traffic is expected
+    floodlights.update(dusk * (lighting.quiet ? Math.max(0.25, lighting.target) : 1), stage.view.height);
     stage.render();
     compass.update();
     requestAnimationFrame(frame);

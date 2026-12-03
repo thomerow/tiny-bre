@@ -133,32 +133,7 @@ export class StreetLights {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.glowMat = new THREE.ShaderMaterial({
-      uniforms: { on: { value: 0 }, px: { value: 4 }, halo: { value: 0.75 } },
-      vertexShader: /* glsl */ `
-        attribute vec3 color;
-        uniform float on, px;
-        varying vec3 vColor;
-        void main() {
-          vColor = color;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          mv.z += 2.0; // a little towards the camera, so the luminaire does not hide the glow
-          gl_Position = projectionMatrix * mv;
-          gl_PointSize = on > 0.001 ? px : 0.0;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float on, halo;
-        varying vec3 vColor;
-        void main() {
-          float r = length(gl_PointCoord - 0.5) * 2.0;
-          float core = smoothstep(0.28, 0.04, r);
-          float glow = exp(-r * r * 5.0) * halo;
-          float a = (core * 1.3 + glow) * on;
-          if (a < 0.01) discard;
-          gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.6) * a, 1.0); // additive: brightness linear in the falloff
-        }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
+    this.glowMat = makeGlowMaterial();
     const pts = new THREE.Points(geo, this.glowMat);
     pts.frustumCulled = false;
     pts.layers.set(LIGHT_LAYER);
@@ -302,7 +277,37 @@ function mergeSimple(geos) {
   return out;
 }
 
-function radialTexture(stops) {
+/** Additive point sprites: a bright core with a soft halo (uniforms on, px, halo). */
+export function makeGlowMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { on: { value: 0 }, px: { value: 4 }, halo: { value: 0.75 } },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      uniform float on, px;
+      varying vec3 vColor;
+      void main() {
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        mv.z += 2.0; // a little towards the camera, so the luminaire does not hide the glow
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = on > 0.001 ? px : 0.0;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float on, halo;
+      varying vec3 vColor;
+      void main() {
+        float r = length(gl_PointCoord - 0.5) * 2.0;
+        float core = smoothstep(0.28, 0.04, r);
+        float glow = exp(-r * r * 5.0) * halo;
+        float a = (core * 1.3 + glow) * on;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.6) * a, 1.0); // additive: brightness linear in the falloff
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+
+export function radialTexture(stops) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
