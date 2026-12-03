@@ -1,0 +1,107 @@
+import * as THREE from 'three';
+import { Stage } from './scene.js';
+import { buildGround } from './ground.js';
+import { loadLod2, buildOsmBuildings } from './buildings.js';
+import { Traffic } from './traffic.js';
+import { Ui } from './ui.js';
+import { sunPosition } from './sun.js';
+import { createDemo } from './demo.js';
+import { AirfieldLights } from './lights.js';
+
+const ORIGIN = { lat: 53.0475, lon: 8.7867 };
+const POLL_MS = 2000;
+
+async function main() {
+  const airport = await fetch('data/airport.json').then((r) => r.json());
+  const stage = new Stage(document.getElementById('view'), airport.box);
+  window.tinybre = { stage }; // handy for debugging in the console
+
+  const toonVertex = stage.toon(0xffffff, { vertexColors: true });
+  stage.scene.add(buildGround(airport, (c) => stage.toon(c)));
+  stage.scene.add(buildOsmBuildings(airport.buildings, toonVertex));
+  loadLod2(toonVertex).then((mesh) => stage.scene.add(mesh));
+
+  const airfieldLights = new AirfieldLights(airport);
+  stage.scene.add(airfieldLights.points);
+  const env = { night: 0, lowVis: 0, runway: '26' };
+
+  const ui = new Ui(document.getElementById('ui'));
+  const traffic = new Traffic(stage, airport.box, document.getElementById('labels'));
+  window.tinybre.traffic = traffic;
+
+  traffic.onSelect = (a) => ui.setSelected(a);
+  ui.onClose = () => traffic.select(null);
+  ui.onFlightClick = (hex) => {
+    traffic.select(hex);
+    const p = traffic.get(hex);
+    if (p?.obj) stage.focusOn(p.obj.position, Math.min(stage.view.height, 900));
+  };
+  stage.onTap = (x, y) => traffic.select(traffic.pick(x, y));
+
+  // --- live data ----------------------------------------------------------------------
+  const demo = new URLSearchParams(location.search).has('demo') ? createDemo(airport) : null;
+  async function poll() {
+    try {
+      let snap = await fetch('api/live', { cache: 'no-store' }).then((r) => r.json());
+      if (demo) snap = demo(snap);
+      traffic.update(snap);
+      ui.setSnapshot(snap);
+      if (snap.weather) {
+        env.runway = snap.weather.runway;
+        env.lowVis = lowVisibility(snap.weather);
+      }
+      if (traffic.selected) ui.setSelected(snap.aircraft.find((a) => a.hex === traffic.selected) ?? ui.selected);
+    } catch (e) {
+      console.warn('live poll failed', e);
+      ui.render();
+    }
+  }
+  poll();
+  setInterval(poll, POLL_MS);
+
+  // --- sun & sky ------------------------------------------------------------------------
+  function updateSun() {
+    const { azimuth, elevation } = sunPosition(new Date(), ORIGIN.lat, ORIGIN.lon);
+    stage.setSunDirection(azimuth, elevation);
+    const forced = new URLSearchParams(location.search).get('sun'); // ?sun=-10 to preview night
+    const elev = forced != null ? +forced : elevation;
+    const day = THREE.MathUtils.smoothstep(elev, -6, 6);   // civil twilight blend
+    env.night = 1 - THREE.MathUtils.smoothstep(elev, -2, 4);
+    // daylight: warm sun + bright sky; night: dim blue "moonlight" so lights pop
+    stage.sun.intensity = 0.25 + 1.95 * day;
+    stage.sun.color.setRGB(0.55 + 0.45 * day, 0.62 + 0.36 * day, 0.85 + 0.12 * day);
+    stage.hemi.intensity = 0.5 + 1.1 * day;
+    stage.hemi.color.setRGB(0.42 + 0.58 * day, 0.48 + 0.5 * day, 0.75 + 0.22 * day);
+    stage.hemi.groundColor.setRGB(0.25 + 0.47 * day, 0.27 + 0.51 * day, 0.35 + 0.29 * day);
+    stage.scene.background.setRGB(0.12 + 0.84 * day, 0.14 + 0.8 * day, 0.24 + 0.67 * day);
+  }
+  updateSun();
+  setInterval(updateSun, 60000);
+
+  // --- loop -----------------------------------------------------------------------------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    traffic.tick(dt);
+    const lightsOn = Math.max(env.night, env.lowVis);
+    airfieldLights.update(now / 1000, { night: lightsOn, runway: env.runway, viewHeight: stage.view.height });
+    traffic.updateLights(now / 1000, env.night);
+    stage.render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+/** 0…1: airfield lighting is also switched on in poor visibility or low ceilings. */
+function lowVisibility(w) {
+  const vis = /\s(\d{4})(?:NDV)?\s/.exec((w.raw ?? '').replace(/^.*?KT\s/, ' '));
+  const metres = vis ? +vis[1] : 9999;
+  const ceiling = Math.min(...(w.clouds ?? []).filter((c) => c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV').map((c) => c.base ?? 99999), 99999);
+  return metres < 5000 || ceiling < 1000 ? 1 : 0;
+}
+
+main().catch((e) => {
+  console.error(e);
+  document.getElementById('view').textContent = String(e);
+});

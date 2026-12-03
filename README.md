@@ -1,0 +1,78 @@
+# Tiny BRE
+
+A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the browser, inspired by
+[tinysfo.com](https://tinysfo.com/). Everything is built from publicly available data.
+
+- Oblique 3D diorama rendered with three.js: flat-colour ground from OpenStreetMap, LoD2 buildings
+  with toon shading, screen-space ink outlines.
+- Live aircraft from ADS-B (adsb.fi, fallback adsb.lol) with procedural low-poly models and airline
+  liveries, smooth dead-reckoning between updates, nav lights, beacons and strobes.
+- Live flight board scraped from bremen-airport.com and matched to aircraft.
+- Weather from the EDDW METAR; runway in use inferred from traffic (fallback: wind).
+- Simulated airfield lighting at real OSM light positions (approach lights incl. sequenced
+  flashers, threshold, edge, centreline and taxiway edge lights), switched by daylight and visibility.
+- UI localized in de-DE and en-US.
+
+## Running
+
+Requirements: .NET 10 SDK.
+
+```sh
+# 1. Build the static geodata once (cached under tools/cache, output in wwwroot/data)
+dotnet run --project tools/TinyBre.Prep -- all        # "refresh" re-queries Overpass
+
+# 2. Start the server
+dotnet run --project src/TinyBre.Server --launch-profile http
+# → http://localhost:5024
+```
+
+Development switches (query string):
+
+| Parameter   | Effect                                                              |
+|-------------|---------------------------------------------------------------------|
+| `?demo=1`   | Mixes synthetic aircraft into the live feed (parked, approach, Beluga, helicopter) |
+| `?sun=-10`  | Forces the sun elevation in degrees, e.g. to preview night lighting |
+
+Controls: drag to pan, wheel/pinch to zoom, right-drag (or Shift/Ctrl-drag, two fingers) to rotate
+and tilt, click an aircraft for details, click a tracked flight on the board to jump to it.
+
+## Architecture
+
+```
+src/TinyBre.Server/          ASP.NET Core minimal API + static frontend
+  Live/AdsbPoller.cs         ADS-B every 2 s (adsb.fi → adsb.lol fallback)
+  Live/FlightBoardScraper.cs bremen-airport.com daily schedule every 3 min (AngleSharp)
+  Live/MetarPoller.cs        METAR every 5 min (aviationweather.gov)
+  Live/RouteService.cs       standard routes per callsign (VRS standing data via adsb.lol), cached
+  Live/SnapshotBuilder.cs    merges everything into GET /api/live, matches aircraft ↔ flights
+  wwwroot/js/                three.js frontend (no build step, ES modules + import map)
+tools/TinyBre.Prep/          one-off data preparation
+  Osm.cs                     Overpass → classified, clipped areas/lines/points → data/airport.json
+  Lod2.cs                    LoD2 CityGML → compact indexed mesh → data/buildings.bin/.json
+  RemoteZip.cs               reads only the needed tiles from the 400 MB LoD2 zip via HTTP ranges
+```
+
+All geometry uses a local metric frame centred on the EDDW reference point (x east, y north).
+
+## Data sources and licences
+
+| Data                     | Source                                                   | Licence / terms                    |
+|--------------------------|----------------------------------------------------------|------------------------------------|
+| Map features, lights     | © OpenStreetMap contributors                             | ODbL                               |
+| 3D buildings (LoD2)      | Landesamt GeoInformation Bremen                          | CC BY 4.0 (verify before publishing) |
+| Fallback buildings (Lower Saxony) | OpenStreetMap                                   | ODbL                               |
+| Aircraft positions       | adsb.fi open data, adsb.lol                              | per provider terms                 |
+| Standard routes          | VRS standing data via adsb.lol                           | per provider terms                 |
+| Flight board             | bremen-airport.com (no API; scraped gently every 3 min)  | no explicit terms found            |
+| Weather                  | aviationweather.gov METAR                                | public domain (US Gov)             |
+| Rendering                | three.js                                                 | MIT                                |
+
+## Deliberate omissions
+
+- **ATC audio / transcripts:** not included. In Germany, passing on the content of radio
+  communication not intended for the general public is prohibited (§ 5 TDDDG).
+- **ATIS:** there is no public text ATIS for EDDW; the weather panel is decoded from the METAR.
+- **Lighting state:** no public real-time source exists; it is simulated from sun elevation,
+  visibility/ceiling and the runway in use.
+
+This is an unofficial hobby project, not affiliated with Flughafen Bremen GmbH or DFS. Not for navigation.

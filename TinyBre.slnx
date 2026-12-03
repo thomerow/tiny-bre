@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TinyBre.Server/TinyBre.Server.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/TinyBre.Prep/TinyBre.Prep.csproj" />
+  </Folder>
+</Solution>

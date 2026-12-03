@@ -1,0 +1,240 @@
+import * as THREE from 'three';
+import { FlatBuilder, pointInRing, ringArea } from './meshbuilder.js';
+import { AREA_STYLE, LINE_STYLE, LAYER_HEIGHT, MARKING_WHITE, MARKING_YELLOW, SOIL, SOIL_DARK, shade } from './style.js';
+
+const LINE_LAYER_BASE = 9;      // line layers sit above all area layers
+const MARKING_LAYER = 20;
+const OUTLINE_FACTOR = 0.78;    // area outline = fill colour darkened by this factor
+
+/** Builds the static ground (areas, roads, markings, trees, diorama base) from airport.json. */
+export function buildGround(data, toonMaterial) {
+  const group = new THREE.Group();
+  group.name = 'ground';
+  const [minX, minY, maxX, maxY] = data.box;
+  const fb = new FlatBuilder();
+  const lh = (layer) => layer * LAYER_HEIGHT;
+
+  // --- base -----------------------------------------------------------------
+  fb.polygon([minX, minY, maxX, minY, maxX, maxY, minX, maxY], [], 0, AREA_STYLE.base.color);
+
+  // --- areas, sorted by layer, larger first within a layer ------------------------
+  const areas = data.areas
+    .filter((a) => AREA_STYLE[a.k])
+    .map((a) => ({ ...a, size: Math.abs(ringArea(a.r[0])) }))
+    .sort((a, b) => AREA_STYLE[a.k].layer - AREA_STYLE[b.k].layer || b.size - a.size);
+
+  for (const a of areas) {
+    const style = AREA_STYLE[a.k];
+    const { outers, holes } = splitRings(a.r);
+    for (const outer of outers) {
+      const own = holes.filter((h) => pointInRing(h[0], h[1], outer));
+      fb.polygon(outer, own, lh(style.layer), style.color);
+      // comic outline along the edge (slightly inset so neighbours don't double up)
+      if (a.size > 200) fb.line([...outer, outer[0], outer[1]], 1.4, lh(style.layer) + 0.02, shade(style.color, OUTLINE_FACTOR), { caps: false });
+    }
+  }
+
+  // --- lines (roads with casing, rails, water, aeroways) -----------------------------
+  const lines = data.lines.filter((l) => LINE_STYLE[l.k] && l.t?.tunnel !== 'yes' && l.t?.tunnel !== 'building_passage');
+  lines.sort((a, b) => LINE_STYLE[a.k].layer - LINE_STYLE[b.k].layer);
+
+  // casings first so every road fill sits on top of every casing (clean junctions).
+  // Minor roads ("under") are drawn below apron/taxiway areas: airside service roads
+  // on the apron are just paint there, and the paved area should win.
+  const baseOf = (s) => (s.under ? lh(5) + 0.01 : lh(LINE_LAYER_BASE));
+  for (const l of lines) {
+    const s = LINE_STYLE[l.k];
+    if (s.casing) fb.line(l.p, l.w + 2.2, baseOf(s), s.casing);
+  }
+  for (const l of lines) {
+    const s = LINE_STYLE[l.k];
+    const w = Math.max(l.w, s.minWidth ?? 0);
+    const h = s.under ? lh(5) + 0.025 : lh(LINE_LAYER_BASE + 1) + (s.layer - LINE_LAYER_BASE) * 0.01;
+    if (l.k === 'rail') {
+      fb.line(l.p, w, h, s.color);
+      fb.dashed(l.p, w * 0.45, 2.5, 2.5, h + 0.005, s.ties);
+    } else if (l.k === 'tram') {
+      fb.line(l.p, w, h, shade(s.color, 0.8));
+      fb.line(l.p, w * 0.5, h + 0.005, s.color);
+    } else if (l.k === 'taxiway' || l.k === 'taxilane') {
+      fb.line(l.p, w, lh(7) + 0.01, s.color); // same height as taxiway areas
+    } else if (l.k === 'runway' || l.k === 'stopway') {
+      fb.line(l.p, w, lh(8) + 0.01, s.color, { caps: false });
+    } else {
+      fb.line(l.p, w, h, s.color);
+    }
+  }
+
+  // --- aeroway markings ---------------------------------------------------------------
+  const markH = lh(MARKING_LAYER);
+  const decals = [];
+  for (const l of data.lines) {
+    if (l.k === 'taxiway' || l.k === 'taxilane') fb.line(l.p, 0.8, markH, MARKING_YELLOW);
+    if (l.k === 'stand_line') fb.line(l.p, 0.6, markH, MARKING_YELLOW);
+    if (l.k === 'runway' && l.t?.ref?.includes('/')) decals.push(...runwayMarkings(fb, l, markH));
+  }
+  for (const p of data.points) {
+    if (p.k === 'stand') fb.disc(p.x, p.y, 1.6, markH, MARKING_YELLOW);
+  }
+
+  const groundMesh = new THREE.Mesh(fb.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  groundMesh.name = 'ground-flat';
+  groundMesh.receiveShadow = true;
+  group.add(groundMesh);
+
+  for (const d of decals) group.add(d);
+
+  // --- diorama base -----------------------------------------------------------------
+  group.add(dioramaBase(data.box));
+
+  // --- trees ------------------------------------------------------------------------
+  group.add(buildTrees(data, toonMaterial));
+
+  return group;
+}
+
+/** Separates outer rings and holes: a ring inside another ring of the same feature is a hole. */
+function splitRings(rings) {
+  if (rings.length === 1) return { outers: rings, holes: [] };
+  const outers = [], holes = [];
+  rings.forEach((r, i) => {
+    const insideOther = rings.some((o, j) => j !== i && Math.abs(ringArea(o)) > Math.abs(ringArea(r)) && pointInRing(r[0], r[1], o));
+    (insideOther ? holes : outers).push(r);
+  });
+  return { outers, holes };
+}
+
+/** Paints threshold bars, designators, aiming points, centreline and edge lines. */
+function runwayMarkings(fb, l, h) {
+  const p = l.p;
+  const ax = p[0], ay = p[1], bx = p[p.length - 2], by = p[p.length - 1];
+  const len = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / len, uy = (by - ay) / len;     // along runway, from first to last point
+  const nx = -uy, ny = ux;                               // to the left
+  const w = l.w || 45;
+  const angle = Math.atan2(uy, ux);
+  const at = (s, o) => [ax + ux * s + nx * o, ay + uy * s + ny * o];
+
+  // edge lines and dashed centreline (slightly exaggerated widths for the miniature look)
+  fb.line([...at(0, w / 2 - 1), ...at(len, w / 2 - 1)], 1.2, h, MARKING_WHITE, { caps: false });
+  fb.line([...at(0, -w / 2 + 1), ...at(len, -w / 2 + 1)], 1.2, h, MARKING_WHITE, { caps: false });
+  fb.dashed([...at(80, 0), ...at(len - 80, 0)], 1.4, 30, 20, h, MARKING_WHITE);
+
+  const [refA, refB] = l.t.ref.split('/');
+  const decals = [];
+  for (const [start, dir, ref] of [[0, 1, refA], [len, -1, refB]]) {
+    // threshold "piano keys": 12 bars, 30 m long
+    const bars = 12;
+    const usable = w - 6;
+    for (let i = 0; i < bars; i++) {
+      const off = -usable / 2 + (usable / bars) * (i + 0.5) + (i >= bars / 2 ? 1.5 : -1.5);
+      const [cx, cy] = at(start + dir * 21, off);
+      fb.rect(cx, cy, 30, 1.8, angle, h, MARKING_WHITE);
+    }
+    // aiming point markers
+    for (const side of [-1, 1]) {
+      const [cx, cy] = at(start + dir * 370, side * 11);
+      fb.rect(cx, cy, 45, 6, angle, h, MARKING_WHITE);
+    }
+    // touchdown zone bars (three pairs)
+    for (const s of [150, 450, 600]) {
+      for (const side of [-1, 1]) {
+        const count = s === 150 ? 3 : s === 450 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const [cx, cy] = at(start + dir * s, side * (9 + k * 3));
+          fb.rect(cx, cy, 22, 1.8, angle, h, MARKING_WHITE);
+        }
+      }
+    }
+    // designator, readable for an aircraft landing in direction `dir`
+    const [dx, dy] = at(start + dir * 60, 0);
+    decals.push(textDecal(ref, dx, dy, angle + (dir > 0 ? 0 : Math.PI), h + 0.01));
+  }
+  return decals;
+}
+
+/** Flat text decal lying on the ground; `angle` is the reading direction (local radians). */
+function textDecal(text, x, y, angle, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 120px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 70);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+  // 9 m tall characters as on real runways (plane is 32 × 16 m)
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(32, 16), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  // text baseline should face the approaching aircraft: rotate so "up" in the texture points along the runway
+  mesh.rotation.z = angle - Math.PI / 2 + Math.PI;
+  mesh.position.set(x, h, -y);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+function dioramaBase([minX, minY, maxX, maxY]) {
+  const depth = 70;
+  const geo = new THREE.BoxGeometry(maxX - minX, depth, maxY - minY);
+  // darker bottom band via vertex colours
+  const colors = [];
+  const pos = geo.attributes.position;
+  const top = new THREE.Color(SOIL), bottom = new THREE.Color(SOIL_DARK);
+  for (let i = 0; i < pos.count; i++) {
+    const c = pos.getY(i) > 0 ? top : bottom;
+    colors.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.position.set((minX + maxX) / 2, -depth / 2 - 0.05, -(minY + maxY) / 2);
+  mesh.name = 'diorama-base';
+  return mesh;
+}
+
+/** Lollipop trees: OSM single trees plus a jittered scatter inside forests and parks. */
+function buildTrees(data, toonMaterial) {
+  const spots = [];
+  for (const p of data.points) if (p.k === 'tree') spots.push([p.x, p.y, 1]);
+
+  // deterministic pseudo-random so the forest looks the same on every load
+  let seed = 1234567;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  for (const a of data.areas) {
+    const spacing = a.k === 'forest' ? 11 : a.k === 'scrub' ? 16 : a.k === 'park' ? 22 : a.k === 'cemetery' ? 18 : 0;
+    if (!spacing) continue;
+    const outer = a.r[0];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < outer.length; i += 2) { x0 = Math.min(x0, outer[i]); x1 = Math.max(x1, outer[i]); y0 = Math.min(y0, outer[i + 1]); y1 = Math.max(y1, outer[i + 1]); }
+    for (let x = x0; x <= x1; x += spacing)
+      for (let y = y0; y <= y1; y += spacing) {
+        const px = x + (rnd() - 0.5) * spacing * 0.8, py = y + (rnd() - 0.5) * spacing * 0.8;
+        if (pointInRing(px, py, outer)) spots.push([px, py, a.k === 'scrub' ? 0.6 : 0.8 + rnd() * 0.5]);
+      }
+  }
+
+  const group = new THREE.Group();
+  group.name = 'trees';
+  const crownGeo = new THREE.IcosahedronGeometry(3.6, 1);
+  const trunkGeo = new THREE.CylinderGeometry(0.45, 0.6, 4, 6);
+  const crowns = new THREE.InstancedMesh(crownGeo, toonMaterial(0x58a84f), spots.length);
+  const trunks = new THREE.InstancedMesh(trunkGeo, toonMaterial(0x7a5a3e), spots.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
+  const tint = new THREE.Color();
+  spots.forEach(([x, y, k], i) => {
+    s.setScalar(k);
+    m.compose(v.set(x, 6.2 * k, -y), q, s);
+    crowns.setMatrixAt(i, m);
+    tint.setHex(0x58a84f).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.08);
+    crowns.setColorAt(i, tint);
+    m.compose(v.set(x, 2 * k, -y), q, s);
+    trunks.setMatrixAt(i, m);
+  });
+  crowns.castShadow = trunks.castShadow = true;
+  group.add(crowns, trunks);
+  return group;
+}

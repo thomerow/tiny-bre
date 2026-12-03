@@ -1,0 +1,200 @@
+import { LOCALES, boardStatus, fmt, getLocale, setLocale, t } from './i18n.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** Side panel (board, weather, credits) and the aircraft detail card. */
+export class Ui {
+  constructor(root) {
+    this.root = root;
+    this.snapshot = null;
+    this.selected = null;
+    this.boardTab = 'dep';
+    this.open = { board: true, weather: false, attribution: false };
+    this.onFlightClick = null;
+    this.onClose = null;
+    this.lastOk = 0;
+
+    root.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-action]');
+      if (!el) return;
+      const { action, value } = el.dataset;
+      if (action === 'toggle') { this.open[value] = !this.open[value]; this.render(); }
+      if (action === 'tab') { this.boardTab = value; this.render(); }
+      if (action === 'locale') { setLocale(value); this.render(); }
+      if (action === 'flight') this.onFlightClick?.(value);
+      if (action === 'close') this.onClose?.();
+    });
+    this.render();
+  }
+
+  setSnapshot(s) {
+    this.snapshot = s;
+    this.lastOk = Date.now();
+    this.render();
+  }
+
+  setSelected(aircraft) {
+    this.selected = aircraft;
+    this.renderCard();
+  }
+
+  render() {
+    this.root.querySelector('.panel').innerHTML = this.panelHtml();
+    this.renderCard();
+  }
+
+  renderCard() {
+    const card = this.root.querySelector('.card');
+    card.hidden = !this.selected;
+    if (this.selected) card.innerHTML = this.cardHtml(this.selected);
+  }
+
+  status() {
+    const age = Date.now() - this.lastOk;
+    const adsbAge = this.snapshot?.sources?.adsbAt ? Date.now() - Date.parse(this.snapshot.sources.adsbAt) : Infinity;
+    if (!this.snapshot || age > 30000) return ['offline', t('offline')];
+    if (adsbAge > 20000) return ['stale', t('stale')];
+    return ['live', t('live')];
+  }
+
+  panelHtml() {
+    const s = this.snapshot;
+    const [cls, label] = this.status();
+    const count = s?.aircraft?.length ?? 0;
+    return `
+      <header>
+        <h1>${esc(t('title'))}</h1>
+        <span class="status ${cls}">${esc(label)}</span>
+      </header>
+      <p class="intro">${esc(t('intro'))}</p>
+      <p class="hint">${esc(t('aircraftCount', count))} · ${esc(t('controlsHint'))}</p>
+      ${this.section('board', t('flightBoard'), this.boardHtml())}
+      ${this.section('weather', t('weather'), this.weatherHtml())}
+      ${this.section('attribution', t('attribution'), this.attributionHtml())}
+      <footer>
+        <span>${esc(t('language'))}:</span>
+        ${LOCALES.map((l) => `<button class="link ${l === getLocale() ? 'active' : ''}" data-action="locale" data-value="${l}">${l.slice(0, 2).toUpperCase()}</button>`).join(' ')}
+      </footer>`;
+  }
+
+  section(id, title, body) {
+    return `
+      <section class="${this.open[id] ? 'open' : ''}">
+        <button class="section-head" data-action="toggle" data-value="${id}">${esc(title)}<span class="chev">›</span></button>
+        ${this.open[id] ? `<div class="section-body">${body}</div>` : ''}
+      </section>`;
+  }
+
+  boardHtml() {
+    const board = this.snapshot?.board;
+    if (!board?.fetchedAt) return `<p class="muted">${esc(t('boardUnavailable'))}</p>`;
+    const list = this.boardTab === 'dep' ? board.dep : board.arr;
+    const today = berlinDate(new Date());
+    const nowKey = `${today} ${String(Math.floor(minutesOfDay(new Date()) / 60)).padStart(2, '0')}:${String(minutesOfDay(new Date()) % 60).padStart(2, '0')}`;
+    const hourAgo = shiftKey(nowKey, -60);
+    // from one hour ago onwards, across the day boundary
+    const rows = list
+      .map((f) => ({ ...f, key: `${f.date ?? today} ${f.est ?? f.sched ?? ''}` }))
+      .filter((f) => f.key >= hourAgo)
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .slice(0, 14);
+    const matched = new Map((this.snapshot.aircraft ?? []).filter((a) => a.flight).map((a) => [a.flight.flight, a.hex]));
+    const tabs = ['dep', 'arr'].map((k) => `<button class="tab ${this.boardTab === k ? 'active' : ''}" data-action="tab" data-value="${k}">${esc(t(k === 'dep' ? 'departures' : 'arrivals'))}</button>`).join('');
+    if (!rows.length) return `<div class="tabs">${tabs}</div><p class="muted">${esc(t('noFlights'))}</p>`;
+    return `
+      <div class="tabs">${tabs}</div>
+      <table class="board">
+        ${rows.map((f) => {
+          const hex = matched.get(f.flight);
+          const delayed = f.est && f.sched && f.est !== f.sched;
+          return `<tr class="${hex ? 'tracked' : ''}" ${hex ? `data-action="flight" data-value="${hex}"` : ''}>
+            <td class="time">${f.date && f.date !== today ? `<small>${esc(weekday(f.date))}</small>` : ''}${esc(f.sched ?? '')}${delayed ? `<small>${esc(f.est)}</small>` : ''}</td>
+            <td class="fno">${esc(f.flight)}${hex ? ' <span class="dot" title="live"></span>' : ''}</td>
+            <td class="place">${esc(f.airport ?? '')}</td>
+            <td class="st">${esc(boardStatus(f.status))}${f.gate && this.boardTab === 'dep' ? `<small>${esc(t('gate'))} ${esc(f.gate)}</small>` : ''}</td>
+          </tr>`;
+        }).join('')}
+      </table>`;
+  }
+
+  weatherHtml() {
+    const w = this.snapshot?.weather;
+    if (!w) return `<p class="muted">${esc(t('weatherUnavailable'))}</p>`;
+    const wind = !w.windSpeed ? t('windCalm')
+      : `${w.windDir == null ? t('windVariable') : `${String(w.windDir).padStart(3, '0')}°`} / ${w.windSpeed} kt${w.windGust ? ` (G${w.windGust})` : ''}`;
+    const clouds = w.clouds?.length
+      ? w.clouds.map((c) => `${t(`cover_${c.cover}`)}${c.base != null ? ` ${fmt.number(c.base)} ft` : ''}`).join(', ')
+      : t('noClouds');
+    const rows = [
+      [t('runwayInUse'), `<strong class="rwy">${esc(w.runway)}</strong> <small>(${esc(t(`runwaySource_${w.runwaySource}`))})</small>`],
+      [t('wind'), esc(wind)],
+      [t('visibility'), esc(visibilityText(w.raw))],
+      [t('clouds'), esc(clouds)],
+      [t('temperature'), w.temp != null ? `${fmt.number(w.temp)} °C <small>(${esc(t('dewpoint'))} ${fmt.number(w.dewpoint)} °C)</small>` : '–'],
+      [t('qnh'), w.qnh != null ? `${w.qnh} hPa` : '–'],
+    ];
+    return `
+      <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>
+      <code class="metar">${esc(w.raw ?? '')}</code>
+      <p class="muted small">${esc(t('atisNote'))}${w.observedAt ? ` ${esc(t('observed'))} ${fmt.time(new Date(w.observedAt))}` : ''}</p>`;
+  }
+
+  attributionHtml() {
+    return `
+      <ul class="credits">${t('sources').map(([what, who, url]) => `<li><span>${esc(what)}</span><a href="${esc(url)}" target="_blank" rel="noopener">${esc(who)}</a></li>`).join('')}</ul>
+      <p class="muted small">${esc(t('disclaimer'))}</p>`;
+  }
+
+  cardHtml(a) {
+    const f = a.flight;
+    const title = f?.flight ?? a.callsign ?? a.reg ?? a.hex.toUpperCase();
+    const sub = f ? `${t(f.kind === 'dep' ? 'to' : 'from')} ${f.airport ?? ''}` : a.route?.codes ? `${t('route')}: ${a.route.codes}` : '';
+    const rows = [
+      [t('type'), a.desc ?? a.type],
+      [t('registration'), a.reg],
+      [t('altitude'), a.ground ? t('onGround') : `${fmt.number(a.alt)} ft`],
+      [t('speed'), a.speed != null ? `${fmt.number(a.speed)} kt` : null],
+      [t('heading'), a.heading != null ? `${fmt.number(a.heading)}°` : null],
+      [t('vertical'), !a.ground && a.climb ? `${a.climb > 0 ? '+' : ''}${fmt.number(a.climb)} ft/min` : null],
+      f ? [t('flight'), `${f.airline ?? ''} · ${t('scheduled')} ${f.sched ?? '–'}${f.est && f.est !== f.sched ? `, ${t('expected')} ${f.est}` : ''}`] : null,
+      f?.gate ? [t('gate'), f.gate] : null,
+      f?.status ? ['Status', boardStatus(f.status)] : null,
+    ].filter((r) => r && r[1] != null && r[1] !== '');
+    return `
+      <button class="close" data-action="close" aria-label="${esc(t('close'))}">×</button>
+      <h2>${esc(title)}</h2>
+      ${sub ? `<p class="sub">${esc(sub)}</p>` : ''}
+      <dl class="kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  }
+}
+
+function berlinDate(d) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(d); // yyyy-MM-dd
+}
+
+/** Shifts a "yyyy-MM-dd HH:mm" key by some minutes (string compare stays valid). */
+function shiftKey(key, minutes) {
+  const [d, hm] = key.split(' ');
+  const date = new Date(`${d}T${hm}:00Z`);
+  date.setUTCMinutes(date.getUTCMinutes() + minutes);
+  return date.toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function weekday(isoDate) {
+  return new Intl.DateTimeFormat(getLocale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${isoDate}T12:00:00Z`));
+}
+
+function minutesOfDay(d) {
+  const [h, m] = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Berlin' }).format(d).split(':');
+  return +h * 60 + +m;
+}
+
+/** Visibility from the raw METAR (metres, 9999 → "≥ 10 km", CAVOK). */
+function visibilityText(raw) {
+  if (!raw) return '–';
+  if (/\bCAVOK\b/.test(raw)) return 'CAVOK';
+  const m = /\s(\d{4})(?:NDV)?\s/.exec(raw.replace(/^.*?KT\s/, ' '));
+  if (!m) return '–';
+  const v = +m[1];
+  return v >= 9999 ? '≥ 10 km' : v >= 5000 ? `${fmt.number(v / 1000, 1)} km` : `${fmt.number(v)} m`;
+}
