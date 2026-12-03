@@ -177,6 +177,9 @@ export class Stage {
     this.camera.near = dist - 6000;
     this.camera.far = dist + 6000;
     this.camera.updateProjectionMatrix();
+    // three.js would only refresh the world matrix at the next render; picking (groundAt) right
+    // after a view change must already see the new camera, or rotate/zoom pivots drift away.
+    this.camera.updateMatrixWorld();
     const u = this.composite.material.uniforms;
     u.depthRange.value = this.camera.far - this.camera.near;
     // a 1-pixel step on a surface facing the camera changes depth by about this much
@@ -243,7 +246,7 @@ export class Stage {
     }, { passive: false });
 
     el.addEventListener('pointerdown', (e) => {
-      el.setPointerCapture(e.pointerId);
+      try { el.setPointerCapture(e.pointerId); } catch { /* synthetic or already released pointer */ }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this._downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
       if (pointers.size === 1) {
@@ -268,9 +271,28 @@ export class Stage {
         last = { x: e.clientX, y: e.clientY };
         this._applyView();
       } else if (mode === 'pinch' && pointers.size === 2) {
+        // Two fingers: rotate, zoom and pan at once, like moving a sheet of paper. Measured on
+        // the ground (the view is tilted, so screen angles would be distorted): the ground
+        // segment that was under the fingers must end up under them again. Rotating the heading
+        // by δ rotates whatever lies under fixed screen points by δ, and zoom scales it.
         const p = this._pinchState(pointers);
-        this.view.heading += THREE.MathUtils.radToDeg(p.angle - pinch.angle);
-        this.zoomAt(pinch.dist / p.dist, p.cx, p.cy);
+        const ga = this.groundAt(pinch.ax, pinch.ay), gb = this.groundAt(pinch.bx, pinch.by);
+        const na = this.groundAt(p.ax, p.ay), nb = this.groundAt(p.bx, p.by);
+        if (ga && gb && na && nb) {
+          const gx = gb.x - ga.x, gz = gb.z - ga.z, nx = nb.x - na.x, nz = nb.z - na.z;
+          let turn = Math.atan2(gz, gx) - Math.atan2(nz, nx);
+          if (turn > Math.PI) turn -= 2 * Math.PI;
+          if (turn < -Math.PI) turn += 2 * Math.PI;
+          this.view.heading += THREE.MathUtils.radToDeg(turn);
+          const nl = Math.hypot(nx, nz);
+          if (nl > 1e-6) this.view.height = THREE.MathUtils.clamp(this.view.height * (Math.hypot(gx, gz) / nl), 120, 6000);
+          this._applyView();
+          // pin the midpoint of the grabbed segment under the new finger midpoint
+          const now = this.groundAt(p.cx, p.cy);
+          if (now) this.view.target.add(ga.add(gb).multiplyScalar(0.5).sub(now));
+          this._clampTarget();
+          this._applyView();
+        }
         pinch = p;
       }
     });
@@ -293,7 +315,7 @@ export class Stage {
 
   _pinchState(pointers) {
     const [a, b] = [...pointers.values()];
-    return { dist: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    return { ax: a.x, ay: a.y, bx: b.x, by: b.y, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
   }
 
   // ------------------------------------------------------------------ render
