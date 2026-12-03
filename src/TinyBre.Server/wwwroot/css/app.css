@@ -148,6 +148,31 @@ button.link.active { background: var(--accent); }
 .card .sub { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .card .close { position: absolute; top: 6px; right: 8px; font-size: 22px; line-height: 1; border: none; background: none; cursor: pointer; color: var(--ink); }
 
+/* ---------- loading ---------- */
+/* panel and menu stay hidden until the UI has rendered its content */
+#ui:not(.ready) .drawer, #ui:not(.ready) .menu-btn { visibility: hidden; }
+
+#loading {
+  position: fixed; inset: 0;
+  display: grid; place-content: center; justify-items: center; gap: 10px;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+#loading.done { opacity: 0; }
+.loading-plane {
+  font-size: 34px; line-height: 1;
+  width: 64px; height: 64px; display: grid; place-items: center;
+  background: var(--paper); border: var(--panel-border); border-radius: 50%;
+  box-shadow: var(--panel-shadow);
+  animation: loading-bob 1.4s ease-in-out infinite;
+}
+.loading-text { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 1.3em; }
+@keyframes loading-bob {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(-8px) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) { .loading-plane { animation: none; } }
+
 /* ---------- phones: burger menu + overlay panel, bottom card ---------- */
 .menu-btn { display: none; }
 .panel { touch-action: pan-y; overscroll-behavior: contain; }

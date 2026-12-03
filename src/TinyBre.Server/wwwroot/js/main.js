@@ -7,11 +7,14 @@ import { Ui } from './ui.js';
 import { sunPosition } from './sun.js';
 import { createDemo, standsFrom } from './demo.js';
 import { AirfieldLights } from './lights.js';
+import { t } from './i18n.js';
 
 const ORIGIN = { lat: 53.0475, lon: 8.7867 };
 const POLL_MS = 2000;
 
 async function main() {
+  const loading = document.getElementById('loading');
+  loading.querySelector('.loading-text').textContent = t('loading');
   const airport = await fetch('data/airport.json').then((r) => r.json());
   const stage = new Stage(document.getElementById('view'), airport.box);
   window.tinybre = { stage }; // handy for debugging in the console
@@ -26,6 +29,8 @@ async function main() {
   const env = { night: 0, lowVis: 0, runway: '26' };
 
   const ui = new Ui(document.getElementById('ui'));
+  loading.classList.add('done');
+  setTimeout(() => loading.remove(), 500);
   const traffic = new Traffic(stage, airport.box, document.getElementById('labels'));
   traffic.stands = standsFrom(airport);
   window.tinybre.traffic = traffic;
@@ -108,5 +113,6 @@ function lowVisibility(w) {
 
 main().catch((e) => {
   console.error(e);
+  document.getElementById('loading')?.remove();
   document.getElementById('view').textContent = String(e);
 });

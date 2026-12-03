@@ -12,12 +12,22 @@
 <body>
   <div id="view"></div>
   <div id="labels"></div>
+  <div id="loading" role="status">
+    <div class="loading-plane" aria-hidden="true">&#x2708;&#xFE0E;</div>
+    <p class="loading-text"></p>
+  </div>
   <div id="ui">
     <button class="menu-btn" type="button"><span class="menu-icon" aria-hidden="true"></span></button>
     <div class="drawer">
       <aside class="panel"></aside>
       <button class="drawer-handle" type="button"><span class="drawer-chev">‹</span></button>
     </div>
+    <script>
+      // Initial drawer state before the first paint (the modules load several MB first).
+      // Same rule as Ui: phones (≤ 640 px, see app.css) start closed, desktop remembers.
+      if (matchMedia('(max-width: 640px)').matches || localStorage.getItem('tinybre.panel') === 'collapsed')
+        document.querySelector('.drawer').classList.add('collapsed');
+    </script>
     <aside class="card" hidden></aside>
   </div>
   <script type="module" src="js/main.js"></script>

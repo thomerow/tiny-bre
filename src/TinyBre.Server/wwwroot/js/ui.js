@@ -29,6 +29,9 @@ export class Ui {
     this.handle.addEventListener('click', toggle);
     this.menuBtn.addEventListener('click', toggle);
     MOBILE.addEventListener('change', (e) => { if (e.matches) this.setDrawer(false, false); });
+    // the drawer had its initial state from the inline script in index.html; reveal it now
+    // (one frame later, so the state is applied without a slide animation)
+    requestAnimationFrame(() => root.classList.add('ready'));
 
     root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-action]');
