@@ -42,6 +42,14 @@ function starSvg() {
   </svg>`;
 }
 
+/** Simplified variant for small screens: just a two-tone needle. */
+function needleSvg() {
+  return `<svg viewBox="-100 -100 200 200" aria-hidden="true">
+    <g stroke="${INK}" stroke-width="6" stroke-linejoin="round">${point(0, 92, 26, NORTH)}${point(180, 92, 26, MAIN)}</g>
+    <circle r="13" fill="#ffcf33" stroke="${INK}" stroke-width="6"/>
+  </svg>`;
+}
+
 export class Compass {
   constructor(parent, stage) {
     this.stage = stage;
@@ -57,7 +65,8 @@ export class Compass {
           <div class="compass-edge" style="--z:-2px"></div>
           <div class="compass-disc">${discSvg()}</div>
           <div class="compass-star">${starSvg()}</div>
-          ${[0, 90, 180, 270].map((d, i) => `<span class="compass-letter${i === 0 ? ' north' : ''}" style="--x:${Math.sin((d * Math.PI) / 180).toFixed(3)};--y:${(-Math.cos((d * Math.PI) / 180)).toFixed(3)}"></span>`).join('')}
+          <div class="compass-needle">${needleSvg()}</div>
+          ${[0, 90, 180, 270].map((d, i) => `<span class="compass-letter${i === 0 ? ' north' : ''}${i % 2 ? ' side' : ''}" style="--x:${Math.sin((d * Math.PI) / 180).toFixed(3)};--y:${(-Math.cos((d * Math.PI) / 180)).toFixed(3)}"></span>`).join('')}
         </div>
       </div>`;
     parent.appendChild(el);

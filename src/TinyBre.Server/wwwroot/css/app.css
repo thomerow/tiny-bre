@@ -262,7 +262,8 @@ button.link.active { background: var(--accent); }
   50% { transform: translateZ(15px); }
 }
 .compass-disc, .compass-star, .compass-edge { position: absolute; inset: 12%; }
-.compass-disc svg, .compass-star svg { display: block; width: 100%; height: 100%; }
+.compass-disc svg, .compass-star svg, .compass-needle svg { display: block; width: 100%; height: 100%; }
+.compass-needle { display: none; position: absolute; inset: 12%; transform: translateZ(5px); }
 .compass-edge { border-radius: 50%; background: var(--ink); transform: translateZ(var(--z)) scale(0.8); }
 .compass-star { transform: translateZ(5px); }
 .compass-shadow {
@@ -281,8 +282,11 @@ button.link.active { background: var(--accent); }
 .compass-letter.north { color: #c8352b; }
 .compass:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; border-radius: 50%; }
 @media (max-width: 640px) {
-  .compass { --size: 88px; --r: 37px; top: calc(6px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); }
-  .compass-letter { font-size: 13px; }
+  /* phones: small and simple, just a needle with N and S */
+  .compass { --size: 60px; --r: 25px; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); }
+  .compass-disc, .compass-star, .compass-edge, .compass-letter.side { display: none; }
+  .compass-needle { display: block; }
+  .compass-letter { font-size: 12px; -webkit-text-stroke-width: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .compass-float { animation: none; transform: translateZ(12px); }
