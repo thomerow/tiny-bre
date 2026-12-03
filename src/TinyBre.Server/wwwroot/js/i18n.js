@@ -63,6 +63,7 @@ const STRINGS = {
     offline: 'offline',
     aircraftCount: (n) => `${n} aircraft nearby`,
     controlsHint: 'Drag to pan · scroll or pinch to zoom · right-drag or two fingers to rotate',
+    controlsHintTouch: 'Swipe to pan · pinch to zoom · turn with two fingers to rotate · tap an aircraft for details',
     sources: [
       ['Map data', '© OpenStreetMap contributors (ODbL)', 'https://www.openstreetmap.org/copyright'],
       ['3D buildings (LoD2)', 'Landesamt GeoInformation Bremen (CC BY 4.0)', 'https://www.geo.bremen.de/'],
@@ -136,6 +137,7 @@ const STRINGS = {
     offline: 'offline',
     aircraftCount: (n) => `${n} Flugzeuge in der Nähe`,
     controlsHint: 'Ziehen zum Verschieben · Scrollen oder Zwei-Finger-Zoom · Rechtsklick-Ziehen oder zwei Finger zum Drehen',
+    controlsHintTouch: 'Wischen zum Verschieben · Zwei-Finger-Zoom · mit zwei Fingern drehen · Flugzeug antippen für Details',
     sources: [
       ['Kartendaten', '© OpenStreetMap-Mitwirkende (ODbL)', 'https://www.openstreetmap.org/copyright'],
       ['3D-Gebäude (LoD2)', 'Landesamt GeoInformation Bremen (CC BY 4.0)', 'https://www.geo.bremen.de/'],

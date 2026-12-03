@@ -1,6 +1,9 @@
 import { LOCALES, boardStatus, fmt, getLocale, setLocale, t } from './i18n.js';
 
 const DRAWER_KEY = 'tinybre.panel';
+// Phones: the panel becomes a burger menu that starts closed (see app.css, same breakpoint)
+const MOBILE = window.matchMedia('(max-width: 640px)');
+const TOUCH = window.matchMedia('(pointer: coarse)');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Side panel (board, weather, credits) and the aircraft detail card. */
@@ -16,14 +19,16 @@ export class Ui {
     this.lastOk = 0;
 
     // slide-out drawer; the state survives reloads
+    // On phones it always starts closed and the remembered desktop state is left alone.
     this.drawer = root.querySelector('.drawer');
     this.handle = root.querySelector('.drawer-handle');
-    this.drawer.classList.toggle('collapsed', localStorage.getItem(DRAWER_KEY) === 'collapsed');
-    this.handle.addEventListener('click', () => {
-      const collapsed = this.drawer.classList.toggle('collapsed');
-      localStorage.setItem(DRAWER_KEY, collapsed ? 'collapsed' : 'open');
-      this.renderHandle();
-    });
+    this.menuBtn = root.querySelector('.menu-btn');
+    this.panel = root.querySelector('.panel');
+    this.setDrawer(!MOBILE.matches && localStorage.getItem(DRAWER_KEY) !== 'collapsed', false);
+    const toggle = () => this.setDrawer(!this.drawerOpen);
+    this.handle.addEventListener('click', toggle);
+    this.menuBtn.addEventListener('click', toggle);
+    MOBILE.addEventListener('change', (e) => { if (e.matches) this.setDrawer(false, false); });
 
     root.addEventListener('click', (e) => {
       const el = e.target.closest('[data-action]');
@@ -49,23 +54,49 @@ export class Ui {
     this.renderCard();
   }
 
+  get drawerOpen() { return !this.drawer.classList.contains('collapsed'); }
+
+  setDrawer(open, remember = true) {
+    this.drawer.classList.toggle('collapsed', !open);
+    if (remember && !MOBILE.matches) localStorage.setItem(DRAWER_KEY, open ? 'open' : 'collapsed');
+    this.renderHandle();
+  }
+
+  /** Phones: get the panel out of the way when the user turns to the map. */
+  closeDrawerOnMobile() {
+    if (MOBILE.matches && this.drawerOpen) this.setDrawer(false, false);
+  }
+
   render() {
-    this.root.querySelector('.panel').innerHTML = this.panelHtml();
+    // Replace the markup only when it changed: rebuilding it every poll would swallow taps
+    // that land in between (the touched element disappears before "click" fires).
+    const html = this.panelHtml();
+    if (html !== this._panelHtml) {
+      this._panelHtml = html;
+      this.panel.innerHTML = html;
+    }
+    this.menuBtn.dataset.status = this.status()[0];
     this.renderHandle();
     this.renderCard();
   }
 
   renderHandle() {
-    const label = t(this.drawer.classList.contains('collapsed') ? 'showPanel' : 'hidePanel');
-    this.handle.setAttribute('aria-label', label);
-    this.handle.title = label;
-    this.handle.setAttribute('aria-expanded', String(!this.drawer.classList.contains('collapsed')));
+    const open = this.drawerOpen;
+    const label = t(open ? 'hidePanel' : 'showPanel');
+    for (const b of [this.handle, this.menuBtn]) {
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.setAttribute('aria-expanded', String(open));
+    }
+    this.menuBtn.classList.toggle('open', open);
   }
 
   renderCard() {
     const card = this.root.querySelector('.card');
     card.hidden = !this.selected;
-    if (this.selected) card.innerHTML = this.cardHtml(this.selected);
+    if (!this.selected) { this._cardHtml = null; return; }
+    const html = this.cardHtml(this.selected);
+    if (html !== this._cardHtml) { this._cardHtml = html; card.innerHTML = html; }
   }
 
   status() {
@@ -86,7 +117,7 @@ export class Ui {
         <span class="status ${cls}">${esc(label)}</span>
       </header>
       <p class="intro">${esc(t('intro'))}</p>
-      <p class="hint">${esc(t('aircraftCount', count))} · ${esc(t('controlsHint'))}</p>
+      <p class="hint">${esc(t('aircraftCount', count))} · ${esc(t(TOUCH.matches ? 'controlsHintTouch' : 'controlsHint'))}</p>
       ${this.section('board', t('flightBoard'), this.boardHtml())}
       ${this.section('weather', t('weather'), this.weatherHtml())}
       ${this.section('attribution', t('attribution'), this.attributionHtml())}

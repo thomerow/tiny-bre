@@ -33,11 +33,15 @@ async function main() {
   traffic.onSelect = (a) => ui.setSelected(a);
   ui.onClose = () => traffic.select(null);
   ui.onFlightClick = (hex) => {
+    ui.closeDrawerOnMobile();
     traffic.select(hex);
     const p = traffic.get(hex);
     if (p?.obj) stage.focusOn(p.obj.position, Math.min(stage.view.height, 900));
   };
-  stage.onTap = (x, y) => traffic.select(traffic.pick(x, y));
+  stage.onTap = (x, y) => {
+    ui.closeDrawerOnMobile();
+    traffic.select(traffic.pick(x, y));
+  };
 
   // --- live data ----------------------------------------------------------------------
   const demo = new URLSearchParams(location.search).has('demo') ? createDemo(airport) : null;

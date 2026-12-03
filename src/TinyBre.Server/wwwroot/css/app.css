@@ -148,7 +148,71 @@ button.link.active { background: var(--accent); }
 .card .sub { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .card .close { position: absolute; top: 6px; right: 8px; font-size: 22px; line-height: 1; border: none; background: none; cursor: pointer; color: var(--ink); }
 
-@media (max-width: 600px) {
-  .panel { max-height: 45vh; }
-  .card { left: 14px; right: 14px; width: auto; }
+/* ---------- phones: burger menu + overlay panel, bottom card ---------- */
+.menu-btn { display: none; }
+.panel { touch-action: pan-y; overscroll-behavior: contain; }
+#ui button { touch-action: manipulation; }
+
+@media (max-width: 640px) {
+  .menu-btn {
+    display: grid; place-items: center;
+    pointer-events: auto;
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 10px);
+    left: calc(env(safe-area-inset-left) + 10px);
+    width: 46px; height: 46px; padding: 0;
+    background: var(--paper); color: var(--ink);
+    border: var(--panel-border); border-radius: 14px;
+    box-shadow: var(--panel-shadow);
+    cursor: pointer;
+  }
+  /* three-bar icon that morphs into a cross when open */
+  .menu-icon, .menu-icon::before, .menu-icon::after {
+    display: block; width: 20px; height: 2.5px; border-radius: 2px;
+    background: var(--ink); transition: transform 0.2s, background 0.2s;
+  }
+  .menu-icon { position: relative; }
+  .menu-icon::before, .menu-icon::after { content: ""; position: absolute; left: 0; }
+  .menu-icon::before { top: -6.5px; }
+  .menu-icon::after { top: 6.5px; }
+  .menu-btn.open .menu-icon { background: transparent; }
+  .menu-btn.open .menu-icon::before { transform: translateY(6.5px) rotate(45deg); }
+  .menu-btn.open .menu-icon::after { transform: translateY(-6.5px) rotate(-45deg); }
+  /* live status dot, visible while the panel is closed */
+  .menu-btn::after {
+    content: ""; position: absolute; top: 6px; right: 6px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--live); border: 1.5px solid var(--paper);
+  }
+  .menu-btn[data-status="stale"]::after { background: var(--stale); }
+  .menu-btn[data-status="offline"]::after { background: var(--offline); }
+  .menu-btn.open::after { display: none; }
+
+  .drawer-handle { display: none; }
+  .drawer {
+    top: calc(env(safe-area-inset-top) + 64px);
+    left: calc(env(safe-area-inset-left) + 10px);
+    right: calc(env(safe-area-inset-right) + 10px);
+  }
+  .drawer.collapsed { transform: translateX(calc(-100% - 24px)); }
+  .panel {
+    width: auto;
+    max-height: calc(100vh - 84px);
+    max-height: calc(100dvh - 84px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  /* larger touch targets */
+  .section-head { padding: 12px 0; font-size: 15px; }
+  .tab { padding: 6px 14px; font-size: 13px; }
+  button.link { padding: 5px 9px; }
+  table.board td { padding: 7px 3px; }
+
+  .card {
+    left: calc(env(safe-area-inset-left) + 10px);
+    right: calc(env(safe-area-inset-right) + 10px);
+    bottom: calc(env(safe-area-inset-bottom) + 10px);
+    width: auto;
+    max-height: 45dvh; overflow: auto;
+  }
+  .card .close { top: 4px; right: 4px; padding: 6px 10px; font-size: 26px; }
 }
