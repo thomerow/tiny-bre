@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FlatBuilder, pointInRing, ringArea } from './meshbuilder.js';
 import { planBridges, buildBridges } from './bridges.js';
 import { markingsFor, offsetPolyline, subPolyline, polylineLength, junctionTrims } from './roads.js';
+import { LIGHT_LAYER } from './lights.js';
 import { AREA_STYLE, LINE_STYLE, LAYER_HEIGHT, SUBLAYER_HEIGHT, ROAD_MARKING, MARKING_LINE_W, MARKING_WHITE, MARKING_YELLOW, SOIL, SOIL_DARK, shade } from './style.js';
 
 const LINE_LAYER_BASE = 9;      // line layers sit above all area layers
@@ -98,15 +99,18 @@ export function buildGround(data, toonMaterial) {
   }
 
   // --- aeroway markings ---------------------------------------------------------------
+  // Painted lines: their own mesh, left out of the ink pass. They float a little above the
+  // pavement (layering), and that step would otherwise give them dark comic edges.
   const markH = lh(MARKING_LAYER);
+  const mfb = new FlatBuilder();
   const decals = [];
   for (const l of data.lines) {
-    if (l.k === 'taxiway' || l.k === 'taxilane') fb.line(l.p, 0.8, markH, MARKING_YELLOW);
-    if (l.k === 'stand_line') fb.line(l.p, 0.6, markH, MARKING_YELLOW);
-    if (l.k === 'runway' && l.t?.ref?.includes('/')) decals.push(...runwayMarkings(fb, l, markH));
+    if (l.k === 'taxiway' || l.k === 'taxilane') mfb.line(l.p, 0.8, markH, MARKING_YELLOW);
+    if (l.k === 'stand_line') mfb.line(l.p, 0.6, markH, MARKING_YELLOW);
+    if (l.k === 'runway' && l.t?.ref?.includes('/')) decals.push(...runwayMarkings(mfb, l, markH));
   }
   for (const p of data.points) {
-    if (p.k === 'stand') fb.disc(p.x, p.y, 1.6, markH, MARKING_YELLOW);
+    if (p.k === 'stand') mfb.disc(p.x, p.y, 1.6, markH, MARKING_YELLOW);
   }
 
   const groundMesh = new THREE.Mesh(fb.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -114,7 +118,15 @@ export function buildGround(data, toonMaterial) {
   groundMesh.receiveShadow = true;
   group.add(groundMesh);
 
-  for (const d of decals) group.add(d);
+  const markMesh = new THREE.Mesh(mfb.build(), groundMesh.material);
+  markMesh.name = 'aeroway-markings';
+  markMesh.receiveShadow = true;
+  markMesh.layers.set(LIGHT_LAYER); // no ink edges
+  group.add(markMesh);
+  for (const d of decals) {
+    d.traverse((o) => o.layers.set(LIGHT_LAYER));
+    group.add(d);
+  }
 
   const waterTop = Math.max(...['river', 'canal', 'stream', 'ditch'].map(fillHeight));
   const bridgeGroup = buildBridges(bridges, fillHeight, waterTop);
@@ -126,7 +138,9 @@ export function buildGround(data, toonMaterial) {
   group.add(dioramaBase(data.box));
 
   // --- trees ------------------------------------------------------------------------
-  group.add(buildTrees(data, toonMaterial));
+  const trees = buildTrees(data, toonMaterial);
+  group.add(trees);
+  group.userData.trees = trees;
 
   return group;
 }
@@ -380,5 +394,7 @@ function buildTrees(data, toonMaterial) {
   });
   crowns.castShadow = trunks.castShadow = true;
   group.add(crowns, trunks);
+  group.userData.spots = spots; // [x, y, scale] per instance
+  group.userData.meshes = { crowns, trunks };
   return group;
 }

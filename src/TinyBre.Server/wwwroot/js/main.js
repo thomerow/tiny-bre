@@ -63,6 +63,7 @@ async function main() {
     ...(lampParams.get('lampColor') ? { color: lampParams.get('lampColor') } : {}),
     ...(lampParams.get('lampGlow') === 'strong' ? { glowScale: 2 } : {}),
   });
+  streetLights.lightTrees(ground.userData.trees);
   window.tinybre.streetLights = streetLights;
   const floodlights = new ApronFloodlights(stage, airport);
   window.tinybre.floodlights = floodlights;

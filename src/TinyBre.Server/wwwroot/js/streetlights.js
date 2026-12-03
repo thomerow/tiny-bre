@@ -142,9 +142,46 @@ export class StreetLights {
     this.glow = pts;
   }
 
+  /**
+   * Lets the lamps light up trees standing close to them: every tree instance gets the position
+   * of its nearest luminaire, and the tree materials add a warm light from there.
+   */
+  lightTrees(trees) {
+    const { spots, meshes } = trees?.userData ?? {};
+    if (!spots?.length) return;
+    const CELL = TREE_REACH, grid = new Map();
+    for (const l of this.lamps) {
+      const k = `${Math.floor(l.hx / CELL)},${Math.floor(l.hy / CELL)}`;
+      if (!grid.has(k)) grid.set(k, []);
+      grid.get(k).push(l);
+    }
+    const data = new Float32Array(spots.length * 4);
+    let lit = 0;
+    spots.forEach(([x, y], i) => {
+      let best = null, bd = TREE_REACH;
+      const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+      for (let a = cx - 1; a <= cx + 1; a++)
+        for (let b = cy - 1; b <= cy + 1; b++)
+          for (const l of grid.get(`${a},${b}`) ?? []) {
+            const d = Math.hypot(l.hx - x, l.hy - y);
+            if (d < bd) { bd = d; best = l; }
+          }
+      if (!best) return;
+      data.set([best.hx, best.base + best.height, -best.hy, 1 - THREE.MathUtils.smoothstep(bd, TREE_REACH * 0.5, TREE_REACH)], 4 * i);
+      lit++;
+    });
+    this.treeUniforms = { uLampOn: { value: 0 }, uLampColor: { value: new THREE.Color(LAMP_COLORS[this.opt.color] ?? LAMP_COLORS.led) } };
+    for (const mesh of [meshes.crowns, meshes.trunks]) {
+      mesh.geometry.setAttribute('lampPos', new THREE.InstancedBufferAttribute(data, 4));
+      addLampLight(mesh.material, this.treeUniforms);
+    }
+    this.litTrees = lit;
+  }
+
   /** on: 0…1 (switched by the twilight sensor), viewHeight: visible world height in metres. */
   update(on, viewHeight) {
     this.on = on;
+    if (this.treeUniforms) this.treeUniforms.uLampOn.value = on;
     this.group.visible = on > 0.001 || !!this.poleMeshes;
     const close = viewHeight < 700;
     const pxPerM = this.stage.renderer.domElement.clientHeight / viewHeight;
@@ -161,6 +198,42 @@ export class StreetLights {
       this.glowMat.uniforms.halo.value = g > 1 ? 1.4 : 0.75;
     }
   }
+}
+
+const TREE_REACH = 11; // m: trees closer than this to a luminaire are lit by it
+
+/** Adds a warm point light from the per-instance attribute lampPos (xyz, strength) to a toon material. */
+function addLampLight(material, uniforms) {
+  material.customProgramCacheKey = () => 'lamp-lit';
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 lampPos;
+        varying vec3 vLampV;      // view space: from the surface to the luminaire
+        varying float vLampK;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vLampV = (viewMatrix * vec4(lampPos.xyz, 1.0)).xyz - mvPosition.xyz;
+        vLampK = lampPos.w;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uLampOn;
+        uniform vec3 uLampColor;
+        varying vec3 vLampV;
+        varying float vLampK;`)
+      .replace('#include <opaque_fragment>', `
+        if (uLampOn > 0.001 && vLampK > 0.001) {
+          float dist = length(vLampV);
+          float lam = dot(normal, vLampV / max(dist, 0.001));
+          float band = 0.25 + 0.75 * smoothstep(0.1, 0.3, lam);   // toon: lit side and soft rest
+          float fall = 1.0 / (1.0 + dist * dist * 0.025);
+          // warm: the surface colour tinted towards the lamp colour
+          vec3 lit = uLampColor * mix(diffuseColor.rgb, vec3(0.55), 0.3);
+          outgoingLight += lit * band * fall * vLampK * uLampOn * 1.3;
+        }
+        #include <opaque_fragment>`);
+  };
+  material.needsUpdate = true;
 }
 
 /** Lamp positions along lit ways: { x, y (mast), hx, hy (luminaire), base, ground, height, arm, pool, style }. */
