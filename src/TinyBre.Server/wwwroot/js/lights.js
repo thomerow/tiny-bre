@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { GROUND_TOP } from './style.js';
 
 // Airfield lighting from OSM (aeroway=navigationaid). There is no public source for the real
-// switching state, so it is simulated: on at night/twilight or in poor visibility, directional
-// lights only for the landing direction in use.
+// switching state, so it is simulated (see lighting.js): on at night/twilight or in poor
+// visibility during operating hours, directional lights only for the landing direction in use.
 
 export const LIGHT_LAYER = 1; // excluded from the normal/depth pass used for ink outlines
 
@@ -23,7 +23,7 @@ const vertexShader = /* glsl */ `
   attribute float seq;     // position in the sequenced-flasher run (0 = threshold … 1 = far end), -1 = none
   attribute float size;    // base size in CSS px
   attribute float blink;   // 0 steady, 1 beacon, 2 strobe
-  uniform float on, activeDir, time, pixelRatio, scale;
+  uniform float on, activeDir, time, pixelRatio, scale, level, rabbit;
   varying vec3 vColor;
   varying float vAlpha;
   void main() {
@@ -34,7 +34,7 @@ const vertexShader = /* glsl */ `
       vis = d < 30.0 ? 1.0 : 0.0;
     }
     float boost = 1.0;
-    if (seq >= 0.0) {
+    if (seq >= 0.0 && rabbit > 0.5) {
       // "rabbit": a bright pulse running towards the threshold twice per second
       float phase = fract(time * 2.0);
       float flash = smoothstep(0.07, 0.0, abs((1.0 - seq) - phase));
@@ -43,10 +43,10 @@ const vertexShader = /* glsl */ `
     }
     if (blink > 0.5 && blink < 1.5) vis *= step(0.55, fract(time * 1.1));               // beacon ~1 Hz
     if (blink > 1.5) { float f = fract(time * 0.9); vis *= step(f, 0.05) + step(0.12, f) * step(f, 0.17); } // double strobe
-    vAlpha = vis * on;
+    vAlpha = vis * on * mix(0.45, 1.0, level);   // brightness stage set by the tower
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = vAlpha > 0.0 ? size * boost * pixelRatio * scale : 0.0;
+    gl_PointSize = vAlpha > 0.0 ? size * boost * pixelRatio * scale * mix(0.6, 1.0, level) : 0.0;
   }`;
 
 const fragmentShader = /* glsl */ `
@@ -69,6 +69,8 @@ export function makeLightMaterial() {
       time: { value: 0 },
       pixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
       scale: { value: 1 },
+      level: { value: 1 },   // brightness stage 0…1
+      rabbit: { value: 0 },  // sequenced flashers running
     },
     vertexShader,
     fragmentShader,
@@ -148,11 +150,13 @@ export class AirfieldLights {
     this.points.layers.set(LIGHT_LAYER);
   }
 
-  /** night: 0…1; runway: "08"/"26"; viewHeight drives the glow size. */
-  update(time, { night, runway, viewHeight }) {
+  /** on: 0…1; level: brightness stage 0…1; rabbit: sequenced flashers; runway: "08"/"26"; viewHeight drives the glow size. */
+  update(time, { on, level = 1, rabbit = false, runway, viewHeight }) {
     const u = this.material.uniforms;
     u.time.value = time;
-    u.on.value = night;
+    u.on.value = on;
+    u.level.value = level;
+    u.rabbit.value = rabbit ? 1 : 0;
     const landing = RUNWAY_LANDING_HEADING[runway] ?? 268;
     u.activeDir.value = (landing + 180) % 360; // lights face the approaching aircraft
     u.scale.value = THREE.MathUtils.clamp(1600 / viewHeight, 1, 3.2);

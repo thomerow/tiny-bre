@@ -9,6 +9,7 @@ import { Compass } from './compass.js';
 import { sunPosition } from './sun.js';
 import { createDemo, standsFrom } from './demo.js';
 import { AirfieldLights } from './lights.js';
+import { LightingSchedule } from './lighting.js';
 import { t } from './i18n.js';
 
 const ORIGIN = { lat: 53.0475, lon: 8.7867 };
@@ -30,7 +31,11 @@ async function main() {
 
   const airfieldLights = new AirfieldLights(airport);
   stage.scene.add(airfieldLights.points);
-  const env = { night: 0, lowVis: 0, runway: '26' };
+  const env = { night: 0, lowVis: 0, runway: '26', sunElev: 0 };
+  const schedule = new LightingSchedule();
+  let lastSnap = null;
+  const lighting = { on: 0, level: 1, rabbit: false, target: 0 };
+  window.tinybre.lighting = lighting;
 
   const ui = new Ui(document.getElementById('ui'));
   const compass = new Compass(document.getElementById('ui'), stage);
@@ -75,6 +80,7 @@ async function main() {
       let snap = await fetch('api/live', { cache: 'no-store' }).then((r) => r.json());
       if (demo) snap = demo(snap);
       traffic.update(snap);
+      lastSnap = snap;
       ui.setSnapshot(snap);
       if (snap.weather) {
         env.runway = snap.weather.runway;
@@ -97,6 +103,7 @@ async function main() {
     const elev = forced != null ? +forced : elevation;
     const day = THREE.MathUtils.smoothstep(elev, -6, 6);   // civil twilight blend
     env.night = 1 - THREE.MathUtils.smoothstep(elev, -2, 4);
+    env.sunElev = elev;
     // daylight: warm sun + bright sky; night: dim blue "moonlight" so lights pop
     stage.sun.intensity = 0.25 + 1.95 * day;
     stage.sun.color.setRGB(0.55 + 0.45 * day, 0.62 + 0.36 * day, 0.85 + 0.12 * day);
@@ -115,8 +122,13 @@ async function main() {
     last = now;
     traffic.tick(dt);
     trams.tick();
-    const lightsOn = Math.max(env.night, env.lowVis);
-    airfieldLights.update(now / 1000, { night: lightsOn, runway: env.runway, viewHeight: stage.view.height });
+    // the tower switches the lighting; fade over about two seconds
+    if (now - (lighting.checked ?? -Infinity) > 1000) {
+      const ls = schedule.state(lastSnap, env);
+      Object.assign(lighting, { target: ls.on, level: ls.level, rabbit: ls.rabbit, quiet: ls.quiet, checked: now });
+    }
+    lighting.on += Math.sign(lighting.target - lighting.on) * Math.min(Math.abs(lighting.target - lighting.on), dt * 0.5);
+    airfieldLights.update(now / 1000, { on: lighting.on, level: lighting.level, rabbit: lighting.rabbit, runway: env.runway, viewHeight: stage.view.height });
     traffic.updateLights(now / 1000, env.night);
     stage.render();
     compass.update();

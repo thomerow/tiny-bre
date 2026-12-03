@@ -15,7 +15,10 @@ A small, comic-style live miniature of **Bremen Airport (BRE / EDDW)** in the br
 - Trams (BSAG lines 1, 4, 6 and 8) running along their tracks by timetable, or by real time where
   Transitous has it, in a low-poly model after the Bremen GT8N-1; tap one for its next stop.
 - Simulated airfield lighting at real OSM light positions (approach lights incl. sequenced
-  flashers, threshold, edge, centreline and taxiway edge lights), switched by daylight and visibility.
+  flashers, threshold, edge, centreline and taxiway edge lights), switched by daylight and visibility:
+  dimmed in a clear dark night, sequenced flashers only in poor visibility, and in the quiet night
+  hours (23:30–05:30) only switched on for approaching, departing or taxiing traffic or a flight due
+  on the board.
 - UI localized in de-DE and en-US.
 
 ## Running
