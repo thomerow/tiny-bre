@@ -57,7 +57,9 @@ export function planBridges(data) {
           if (o === b) continue;
           if (isBridge(o) && layerOf(o) >= layer) continue; // same level or above: not under us
           if (!segmentsCross(ax, ay, bx, by, cx, cy, dx, dy)) continue;
-          if (TRAFFIC.has(o.k)) h = Math.max(h, OVER_TRAFFIC * (isBridge(o) ? layer : Math.max(1, layer)));
+          // road and rail decks rise only over roads and rails: a riverside path simply runs
+          // under the flat deck (otherwise short river bridges become 6 m humps)
+          if (TRAFFIC.has(o.k) && (foot || !FOOT.has(o.k))) h = Math.max(h, OVER_TRAFFIC * layer);
           else if (foot) h = Math.max(h, RIVER.has(o.k) ? OVER_RIVER : OVER_STREAM);
         }
       });
@@ -166,6 +168,7 @@ export function buildBridges(plan, baseHeight, waterTop) {
 
   // --- geometry ---------------------------------------------------------------------------
   const geo = new GeometryBuilder();
+  fillGaps(paths.filter((p) => plan.heightOf.get(p.l) === 0), geo);
   for (const path of paths) {
     const { l, pts, fillHalf, half } = path;
     const style = LINE_STYLE[l.k];
@@ -217,6 +220,43 @@ export function buildBridges(plan, baseHeight, waterTop) {
   mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
   return group;
+}
+
+/**
+ * Closes the water gaps between parallel flat decks of one crossing (carriageways, slip
+ * roads, sidewalks and tram tracks are separate OSM ways): a slab between each pair of
+ * neighbouring decks over the length they run side by side.
+ */
+function fillGaps(flat, geo) {
+  const MAX_GAP = 12, MAX_ANGLE = Math.sin(THREE.MathUtils.degToRad(15));
+  const chord = (p) => {
+    const a = p.pts[0], b = p.pts[p.pts.length - 1], len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { a, ux: (b.x - a.x) / len, uy: (b.y - a.y) / len, len };
+  };
+  for (let i = 0; i < flat.length; i++) {
+    const A = flat[i], ca = chord(A);
+    for (let j = 0; j < flat.length; j++) {
+      if (i === j) continue;
+      const B = flat[j], cb = chord(B);
+      if (Math.abs(ca.ux * cb.uy - ca.uy * cb.ux) > MAX_ANGLE) continue;
+      const bEnd = { x: cb.a.x + cb.ux * cb.len, y: cb.a.y + cb.uy * cb.len };
+      const along = (p) => (p.x - ca.a.x) * ca.ux + (p.y - ca.a.y) * ca.uy;
+      const lateral = (p) => -(p.x - ca.a.x) * ca.uy + (p.y - ca.a.y) * ca.ux;
+      const lat = (lateral(cb.a) + lateral(bEnd)) / 2;
+      if (lat <= 0) continue; // each pair once: fill from A towards its left neighbour B
+      const gap = lat - A.half - B.half;
+      if (gap <= 0 || gap > MAX_GAP) continue;
+      // over the length both decks run side by side, extended (a little) to the longer one so no
+      // water wedge shows between their ends
+      const b0 = Math.min(along(cb.a), along(bEnd)), b1 = Math.max(along(cb.a), along(bEnd));
+      const o0 = Math.max(0, b0), o1 = Math.min(ca.len, b1);
+      if (o1 - o0 < 2) continue;
+      const s0 = Math.max(o0 - 15, Math.min(0, b0)), s1 = Math.min(o1 + 15, Math.max(ca.len, b1));
+      const h = Math.min(A.pts[0].h, B.pts[0].h) - 0.01;
+      const at = (s, o) => [ca.a.x + ca.ux * s - ca.uy * o, h, -(ca.a.y + ca.uy * s + ca.ux * o)];
+      geo.quad(at(s0, A.half - 0.2), at(s1, A.half - 0.2), at(s1, lat - B.half + 0.2), at(s0, lat - B.half + 0.2), CONCRETE, [0, 1, 0]);
+    }
+  }
 }
 
 /** (path, x, y, h) → whether the point lies on the carriageway of another deck at about height h. */

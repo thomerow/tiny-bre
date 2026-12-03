@@ -89,7 +89,7 @@ public static partial class Lod2
                 {
                     if (r.LocalName == "Building" && id is not null)
                     {
-                        if (seen.Add(id) && Emit(polys, Category(function), pos, kinds, idx, footprints)) count++;
+                        if (seen.Add(id) && Emit(polys, Category(function), function, pos, kinds, idx, footprints)) count++;
                         id = null; function = null; polys.Clear();
                     }
                     else if (r.LocalName is "RoofSurface" or "WallSurface" or "GroundSurface" or "ClosureSurface") surface = null;
@@ -138,7 +138,7 @@ public static partial class Lod2
 
     const double MaxOverhang = 30; // metres a building may reach beyond the model extent
 
-    static bool Emit(List<(bool Roof, bool Ground, List<(double E, double N, double Z)> Pts)> polys, int cat,
+    static bool Emit(List<(bool Roof, bool Ground, List<(double E, double N, double Z)> Pts)> polys, int cat, string? function,
         List<short> pos, List<byte> kinds, List<uint> idx, List<List<P2>> footprints)
     {
         if (polys.Count == 0) return false;
@@ -155,8 +155,9 @@ public static partial class Lod2
         if (overhang > MaxOverhang) return false;
         var span = Math.Max(all.Max(p => p.X) - all.Min(p => p.X), all.Max(p => p.Y) - all.Min(p => p.Y));
         var height = polys.SelectMany(p => p.Pts).Max(p => p.Z) - baseZ;
-        // Road structures (decks without a building function, about 1 m "high") are not buildings;
-        // bridges are drawn from OSM instead
+        // Traffic structures (51001_*: bridge decks, viaducts) and other large flat decks without a
+        // building function are not buildings; bridges are drawn from OSM instead
+        if (function?.StartsWith("51001_") == true) return false;
         if (cat == 5 && span > 200 && height < 4) return false;
 
         var ground2d = polys.Where(p => p.Ground).Select(g => g.Pts.Select(p => Area.FromUtm(p.E, p.N)).ToList()).ToList();
