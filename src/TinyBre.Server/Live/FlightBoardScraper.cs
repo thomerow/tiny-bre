@@ -22,6 +22,10 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
     /// </summary>
     const string UserAgent = "tiny-bre/0.1 (non-commercial hobby project; {contact})";
 
+    /// <summary>Content negotiation headers of the flight board requests, as a browser sends them.</summary>
+    const string Accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    const string AcceptLanguage = "de-DE,de;q=0.9,en;q=0.8";
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var client = http.CreateClient("upstream");
@@ -37,6 +41,8 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
                 // a User-Agent on the request replaces the client's default one
                 using var request = new HttpRequestMessage(HttpMethod.Get, Url);
                 request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+                request.Headers.TryAddWithoutValidation("Accept", Accept);
+                request.Headers.TryAddWithoutValidation("Accept-Language", AcceptLanguage);
                 using var response = await client.SendAsync(request, ct);
                 response.EnsureSuccessStatusCode();
                 var html = await response.Content.ReadAsStringAsync(ct);
