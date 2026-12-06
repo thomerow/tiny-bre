@@ -5,7 +5,8 @@ import { makeGlowMaterial, radialTexture } from './streetlights.js';
 
 // Trams from /api/trams (Transitous): each trip is a chain of segments between stops with
 // departure/arrival times (real time where available). A tram runs along the segment polyline
-// with an acceleration/braking profile, waits at stops, and is snapped onto the OSM tracks.
+// with an acceleration/braking profile and waits at stops. The polyline is matched onto the OSM
+// tracks once per trip ("rail"); the three sections then ride as one jointed chain on that rail.
 
 const POLL_MS = 30000;
 // Bremen GT8N-1 style: three sections joined by bellows, red cabs, light grey body
@@ -19,6 +20,13 @@ const SHOW_BEFORE_DEP = 60000;          // waiting at the first stop of the data
 const SHOW_AFTER_ARR = 45000;           // standing at the last stop before disappearing
 const SNAP_M = 9;                       // snap to OSM tracks within this distance
 const ACCEL = 0.22;                     // share of a stop-to-stop run spent accelerating (and braking)
+const RAIL_STEP = 2;                    // m between samples when matching a trip onto the tracks
+const STAY_ON_TRACK = 0.6;              // weight of "continue on the track of the previous sample"
+// largest bend between two sections: line tracks need up to ~30°, the tight curve into the
+// depot ~47°; anything beyond is broken geometry, which must not fold the tram up
+const MAX_JOINT = THREE.MathUtils.degToRad(50);
+const FOLLOW = 4;                       // 1/s: how fast the shown position catches up with the timetable
+const JUMP_M = 50;                      // larger differences are not eased but jumped
 // lamps in the cab front (car-local, see carGeometry): headlights white at the front end of the
 // first section, tail lights red at the rear end of the last one
 const LAMP_X = CAR_LENS[0] / 2 + 0.9, LAMP_Y = 1.2, LAMP_Z = (WIDTH / 2) * 0.62;
@@ -40,6 +48,8 @@ export class Trams {
     this.onSelect = null;
     this._lastInfo = 0;
     this.tracks = new TrackIndex(airport.lines.filter((l) => l.k === 'tram' && l.t?.tunnel !== 'yes'));
+    this.rails = new Map();     // path geometry key → rail, reused across polls
+    this._lastTick = performance.now();
     this.mat = stage.toon(0xffffff, { vertexColors: true });
     this.geo = [carGeometry(CAR_LENS[0], 'head'), carGeometry(CAR_LENS[1], 'middle'), carGeometry(CAR_LENS[2], 'tail')];
     this._initLamps();
@@ -101,10 +111,25 @@ export class Trams {
     for (const trip of data.trips) {
       seen.add(trip.id);
       const tram = this.trams.get(trip.id);
-      if (tram) { tram.trip = trip; tram.path = buildPath(trip); }
+      if (tram) { tram.trip = trip; tram.path = buildPath(trip); tram.rail = this._railFor(tram.path); }
       else this.trams.set(trip.id, this._create(trip));
     }
     for (const [id, tram] of this.trams) if (!seen.has(id)) this._remove(id, tram);
+  }
+
+  /** The path matched onto the tracks; only recomputed when the path geometry changes. */
+  _railFor(path) {
+    if (!path) return null;
+    const p = path.pts, last = p[p.length - 1];
+    const key = `${p.length}|${p[0].x.toFixed(1)},${p[0].y.toFixed(1)}|${last.x.toFixed(1)},${last.y.toFixed(1)}|${last.s.toFixed(1)}`;
+    let rail = this.rails.get(key);
+    if (!rail) {
+      if (this.rails.size > 300) this.rails.clear();
+      rail = buildRail(path, this.tracks);
+      rail.key = key;
+      this.rails.set(key, rail);
+    }
+    return rail;
   }
 
   _create(trip) {
@@ -131,7 +156,8 @@ export class Trams {
     label.className = 'tram-label';
     label.style.display = 'none';
     this.labels.appendChild(label);
-    return { trip, path: buildPath(trip), root, cars, lamps, label, screen: null, state: null };
+    const path = buildPath(trip);
+    return { trip, path, rail: this._railFor(path), root, cars, lamps, label, screen: null, state: null, shown: null, shownKey: null };
   }
 
   _remove(id, tram) {
@@ -144,26 +170,22 @@ export class Trams {
   /** Call every frame. */
   tick() {
     const now = Date.now() + this.clockOffset;
+    const tNow = performance.now(), dt = Math.min(0.25, (tNow - this._lastTick) / 1000);
+    this._lastTick = tNow;
     const cam = this.stage.camera, el = this.stage.renderer.domElement;
     const w = el.clientWidth, h = el.clientHeight, v = new THREE.Vector3();
     const [minX, minY, maxX, maxY] = this.box;
     for (const [id, tram] of this.trams) {
-      const st = tram.path && stateAt(tram.path, now);
+      const st = tram.path && tram.rail && stateAt(tram.path, now);
       tram.state = st;
       const hide = () => { tram.root.visible = false; tram.label.style.display = 'none'; tram.screen = null; };
       if (!st) { hide(); continue; }
-      let along = st.s, any = false;
-      tram.cars.forEach((car, i) => {
-        const len = CAR_LENS[i];
-        const front = this._onTrack(tram.path, along), back = this._onTrack(tram.path, along - len);
-        const cx = (front.x + back.x) / 2, cy = (front.y + back.y) / 2;
-        const hgt = this.surfaceAt(cx, cy, 'tram');
-        car.position.set(cx, hgt, -cy);
-        car.rotation.y = Math.atan2(front.y - back.y, front.x - back.x);
-        car.visible = cx >= minX && cx <= maxX && cy >= minY && cy <= maxY;
-        any ||= car.visible;
-        along -= len + CAR_GAP;
-      });
+      // Ease towards the timetable position: real-time updates move it in steps. Never backwards
+      // (the tram waits instead); a new path or a large difference is taken over directly.
+      if (tram.shown === null || tram.shownKey !== tram.rail.key || Math.abs(st.s - tram.shown) > JUMP_M) tram.shown = st.s;
+      else if (st.s > tram.shown) tram.shown += (st.s - tram.shown) * Math.min(1, dt * FOLLOW);
+      tram.shownKey = tram.rail.key;
+      const any = this._placeCars(tram, railS(tram.rail, tram.shown), minX, minY, maxX, maxY);
       if (!any) { hide(); continue; }
       tram.root.visible = true;
       // label above the middle car
@@ -192,10 +214,32 @@ export class Trams {
     }
   }
 
-  /** Point on the path at distance s, moved onto the right-hand OSM track nearby. */
-  _onTrack(path, s) {
-    const p = sampleAt(path, s);
-    return this.tracks.snap(p.x, p.y, p.tx, p.ty) ?? p;
+  /**
+   * Places the sections as a jointed chain: the head's front at rail distance s, every section a
+   * chord of the rail, each one hanging at the joint of the one in front and bent against it by
+   * at most MAX_JOINT. Returns whether any section is inside the model.
+   */
+  _placeCars(tram, s, minX, minY, maxX, maxY) {
+    let any = false, ang = 0, back = null;
+    tram.cars.forEach((car, i) => {
+      const len = CAR_LENS[i];
+      const front = i === 0 ? sampleAt(tram.rail, s) : { x: back.x - Math.cos(ang) * CAR_GAP, y: back.y - Math.sin(ang) * CAR_GAP };
+      const rear = sampleAt(tram.rail, s - len);
+      let a = Math.atan2(front.y - rear.y, front.x - rear.x);
+      if (i > 0) {
+        const bend = Math.atan2(Math.sin(a - ang), Math.cos(a - ang));
+        if (Math.abs(bend) > MAX_JOINT) a = ang + Math.sign(bend) * MAX_JOINT;
+      }
+      back = { x: front.x - Math.cos(a) * len, y: front.y - Math.sin(a) * len };
+      ang = a;
+      const cx = (front.x + back.x) / 2, cy = (front.y + back.y) / 2;
+      car.position.set(cx, this.surfaceAt(cx, cy, 'tram'), -cy);
+      car.rotation.y = a;
+      car.visible = cx >= minX && cx <= maxX && cy >= minY && cy <= maxY;
+      any ||= car.visible;
+      s -= len + CAR_GAP;
+    });
+    return any;
   }
 
   /** Screen-space pick: { id, d } of the closest tram label anchor within a finger radius. */
@@ -313,6 +357,60 @@ function sampleAt(path, s) {
   return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, tx, ty };
 }
 
+/**
+ * Matches the path onto the OSM tracks: samples it every RAIL_STEP metres, snaps each sample to a
+ * track (staying on the track of the previous sample where possible, so the rail does not hop to
+ * the other track or a branch at switches), drops backward steps and smooths it lightly. Where no
+ * track is near, the path itself is used. Returns { pts: [{ x, y, s }], ps } with ps[i] the path
+ * distance that rail point i belongs to.
+ */
+function buildRail(path, tracks) {
+  const end = path.pts[path.pts.length - 1].s;
+  const raw = [], ps = [];
+  let dir = null; // direction of the rail so far; the path's own tangent is unreliable where it
+                  // makes a short detour to a stop and back
+  for (let s = 0; ; s = Math.min(s + RAIL_STEP, end)) {
+    const p = sampleAt(path, s);
+    const last = raw[raw.length - 1];
+    const tx = dir ? dir.x : p.tx, ty = dir ? dir.y : p.ty;
+    const near = last && { x: last.x + tx * RAIL_STEP, y: last.y + ty * RAIL_STEP };
+    const q = tracks.snap(p.x, p.y, tx, ty, near) ?? { x: p.x, y: p.y };
+    if (!last || (q.x - last.x) * tx + (q.y - last.y) * ty > 0.2 * RAIL_STEP) {
+      raw.push(q); ps.push(s);
+      // direction over the last ~6 m, so that single samples cannot turn it
+      const from = raw[Math.max(0, raw.length - 4)];
+      const dx = q.x - from.x, dy = q.y - from.y, l = Math.hypot(dx, dy);
+      if (l > RAIL_STEP) dir = { x: dx / l, y: dy / l };
+    }
+    if (s >= end) break;
+  }
+  // moving average over five samples (8 m): evens out kinks at track joints and where the rail
+  // switches between track and path; tram curves are wide enough that it barely cuts them
+  const pts = [];
+  for (let i = 0; i < raw.length; i++) {
+    let x = raw[i].x, y = raw[i].y;
+    if (i >= 2 && i < raw.length - 2) {
+      x = 0; y = 0;
+      for (let k = -2; k <= 2; k++) { x += raw[i + k].x; y += raw[i + k].y; }
+      x /= 5; y /= 5;
+    }
+    const s = pts.length ? pts[pts.length - 1].s + Math.hypot(x - pts[pts.length - 1].x, y - pts[pts.length - 1].y) : 0;
+    pts.push({ x, y, s });
+  }
+  if (pts.length < 2) pts.push({ x: pts[0].x + 1e-3, y: pts[0].y, s: 1e-3 });
+  return { pts, ps: Float64Array.from(ps.length < 2 ? [0, 1e-3] : ps) };
+}
+
+/** Rail distance of path distance s (extrapolated 1:1 beyond the ends). */
+function railS(rail, s) {
+  const a = rail.ps, p = rail.pts, n = a.length;
+  if (s <= a[0]) return p[0].s + (s - a[0]);
+  if (s >= a[n - 1]) return p[n - 1].s + (s - a[n - 1]);
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= s) lo = m; else hi = m; }
+  return p[lo].s + (p[hi].s - p[lo].s) * ((s - a[lo]) / (a[hi] - a[lo]));
+}
+
 /** OSM tram tracks in a grid; snaps to the track on the right of the travel direction. */
 class TrackIndex {
   constructor(lines) {
@@ -334,7 +432,8 @@ class TrackIndex {
     }
   }
 
-  snap(x, y, tx, ty) {
+  /** near: where the previous sample's track continues to; tracks close to it are preferred. */
+  snap(x, y, tx, ty, near = null) {
     let best = null, bestScore = Infinity;
     for (const [ax, ay, bx, by] of this.grid.get(`${Math.floor(x / this.cell)},${Math.floor(y / this.cell)}`) ?? []) {
       const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
@@ -346,7 +445,8 @@ class TrackIndex {
       if (d > SNAP_M) continue;
       // right-hand running: prefer tracks to the right of the direction of travel
       const right = (px - x) * ty - (py - y) * tx; // > 0 when the track lies to the right
-      const score = d - (right > 0.3 ? 4 : 0);
+      let score = d - (right > 0.3 ? 4 : 0);
+      if (near) score += STAY_ON_TRACK * Math.hypot(px - near.x, py - near.y);
       if (score < bestScore) { bestScore = score; best = { x: px, y: py }; }
     }
     return best;
