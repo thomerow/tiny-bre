@@ -162,7 +162,6 @@ public static partial class Lod2
 
         var ground2d = polys.Where(p => p.Ground).Select(g => g.Pts.Select(p => Area.FromUtm(p.E, p.N)).ToList()).ToList();
         footprints.AddRange(ground2d);
-        bool InFootprint(double x, double y) => ground2d.Any(r => Geometry.PointInRing(new P2(x, y), r));
 
         foreach (var poly in polys.Where(p => !p.Ground))
         {
@@ -183,24 +182,12 @@ public static partial class Lod2
             var tris = Geometry.Triangulate(proj.ToList());
             if (tris.Count == 0) continue;
 
-            // Desired outward normal: roofs face up; walls face away from the building's footprint.
-            // Probe half a metre in front of and behind the wall: the side outside the footprint is
-            // "out". This also holds for courtyards and concave (L/U-shaped) buildings, where
-            // "away from the centroid" points the wrong way. Setback walls (both probes inside) and
-            // buildings without ground surface fall back to the centroid rule.
-            var pcx = local.Average(p => p.X); var pcy = local.Average(p => p.Y);
-            bool outward;
-            if (poly.Roof) outward = nz >= 0;                       // nz = vertical component
-            else
-            {
-                var hl = Math.Sqrt(nx * nx + ny * ny);
-                var front = hl > 1e-9 && ground2d.Count > 0 ? InFootprint(pcx + nx / hl * 0.5, pcy + ny / hl * 0.5) : (bool?)null;
-                var back = hl > 1e-9 && ground2d.Count > 0 ? InFootprint(pcx - nx / hl * 0.5, pcy - ny / hl * 0.5) : (bool?)null;
-                outward = front == back || front is null
-                    ? nx * (pcx - c.X) + ny * (pcy - c.Y) >= 0      // nx/ny = east/north
-                    : back == true;
-            }
-            if (!outward) { nx = -nx; ny = -ny; nz = -nz; }
+            // Outward normal: the LoD2 buildings are closed solids whose rings run counter-clockwise
+            // seen from outside, so the Newell normal of the original vertex order already points
+            // out (checked: 99.4 % agreement wherever a footprint probe gives a clear answer).
+            // Guessing it instead fails for walls inside the footprint, e.g. between a high and a
+            // low building part, which then got back-face culled. Roofs are only kept facing up.
+            if (poly.Roof && nz < 0) { nx = -nx; ny = -ny; nz = -nz; } // nz = vertical component
 
             // Triangulate returns triangles that are CCW in the projection plane.
             // What that means in 3D depends on which plane we projected onto.

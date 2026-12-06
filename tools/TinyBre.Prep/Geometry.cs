@@ -114,6 +114,25 @@ public static class Geometry
         var idx = Enumerable.Range(0, n).ToList();
         if (SignedArea(pts) < 0) idx.Reverse(); // normalise to counter-clockwise (SignedArea > 0 means CCW)
 
+        // Drop duplicate and collinear vertices (LoD2 walls often have extra points along an edge):
+        // they are never ears, and too many of them stall the ear clipping, which then falls back
+        // to a fan that can contain back-facing triangles.
+        for (var changed = true; changed && idx.Count > 3;)
+        {
+            changed = false;
+            for (var i = 0; i < idx.Count && idx.Count > 3; i++)
+            {
+                P2 a = pts[idx[(i + idx.Count - 1) % idx.Count]], b = pts[idx[i]], c = pts[idx[(i + 1) % idx.Count]];
+                var ab = Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y));
+                var bc = Math.Sqrt((c.X - b.X) * (c.X - b.X) + (c.Y - b.Y) * (c.Y - b.Y));
+                if (ab < 1e-6 || bc < 1e-6 || Math.Abs(Cross(a, b, c)) <= 1e-4 * ab * bc)
+                {
+                    idx.RemoveAt(i--);
+                    changed = true;
+                }
+            }
+        }
+
         var guard = 0;
         while (idx.Count > 3 && guard++ < 10000)
         {
