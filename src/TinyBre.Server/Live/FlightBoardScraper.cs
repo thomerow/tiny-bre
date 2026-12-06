@@ -10,20 +10,36 @@ namespace TinyBre.Server.Live;
 /// There is no official API, so we poll only every 3 minutes with an identifying User-Agent.
 /// If the HTML changes, the last good board is kept.
 /// </summary>
-public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveState state, ILogger<FlightBoardScraper> log) : BackgroundService
+public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveState state, IConfiguration config, ILogger<FlightBoardScraper> log) : BackgroundService
 {
     const string Url = "https://www.bremen-airport.com/fluginfo/fluege/tagesflugplan";
     static readonly TimeSpan Interval = TimeSpan.FromMinutes(3);
 
+    /// <summary>
+    /// User-Agent of the flight board requests only (all other upstream requests use the one set up
+    /// in Program.cs). "{contact}" is replaced by TinyBre:Contact; if that is not set, "; {contact}"
+    /// is dropped.
+    /// </summary>
+    const string UserAgent = "tiny-bre/0.1 (non-commercial hobby project; {contact})";
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var client = http.CreateClient("upstream");
+        var contact = config["TinyBre:Contact"]?.Trim();
+        var userAgent = string.IsNullOrEmpty(contact)
+            ? UserAgent.Replace("; {contact}", "")
+            : UserAgent.Replace("{contact}", contact);
         using var timer = new PeriodicTimer(Interval);
         do
         {
             try
             {
-                var html = await client.GetStringAsync(Url, ct);
+                // a User-Agent on the request replaces the client's default one
+                using var request = new HttpRequestMessage(HttpMethod.Get, Url);
+                request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+                using var response = await client.SendAsync(request, ct);
+                response.EnsureSuccessStatusCode();
+                var html = await response.Content.ReadAsStringAsync(ct);
                 var board = Parse(html);
                 if (board.Dep.Count + board.Arr.Count == 0)
                     log.LogWarning("Flight board: no flights parsed – HTML structure changed?");
