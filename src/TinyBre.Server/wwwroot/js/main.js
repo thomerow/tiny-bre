@@ -22,6 +22,7 @@ async function main() {
   const loading = document.getElementById('loading');
   loading.querySelector('.loading-title').textContent = t('welcome');
   loading.querySelector('.loading-text').textContent = t('loading');
+  revealLoadingCopy(loading);
   const airport = await fetch('data/airport.json').then((r) => r.json());
   const stage = new Stage(document.getElementById('view'), airport.box);
   window.tinybre = { stage }; // handy for debugging in the console
@@ -180,6 +181,18 @@ function lowVisibility(w) {
   const metres = vis ? +vis[1] : 9999;
   const ceiling = Math.min(...(w.clouds ?? []).filter((c) => c.cover === 'BKN' || c.cover === 'OVC' || c.cover === 'VV').map((c) => c.base ?? 99999), 99999);
   return metres < 5000 || ceiling < 1000 ? 1 : 0;
+}
+
+/**
+ * Let the loading badge glide up from the page centre and fade in the copy below it (see the
+ * loading styles in app.css). --lift is measured from the filled-in copy, as the title may wrap.
+ */
+function revealLoadingCopy(loading) {
+  const copy = loading.querySelector('.loading-copy');
+  const lift = (copy.offsetHeight + parseFloat(getComputedStyle(copy).marginTop)) / 2;
+  loading.style.setProperty('--lift', `${lift}px`);
+  // start the transition from the corrected position, not the fallback
+  requestAnimationFrame(() => requestAnimationFrame(() => loading.classList.add('has-text')));
 }
 
 main().catch((e) => {

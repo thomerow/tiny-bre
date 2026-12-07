@@ -175,30 +175,45 @@ button.link.active { background: var(--accent); }
 /* panel and menu stay hidden until the UI has rendered its content */
 #ui:not(.ready) .drawer, #ui:not(.ready) .menu-btn { visibility: hidden; }
 
+/* Badge and copy are laid out as one unit centred on the page. Until the copy is filled in
+   (main.js adds .has-text), the badge is shifted down by --lift so that it alone sits in the
+   centre; then it glides up over the fading-in copy. --lift is half of the copy block incl. its
+   margin; the fallback matches the empty copy (min-heights), main.js measures the real one. */
 #loading {
   position: fixed; inset: 0;
-  display: grid; place-content: center; justify-items: center; gap: 10px;
+  display: grid; place-content: center; justify-items: center;
+  padding: 0 16px; text-align: center;
   pointer-events: none;
   transition: opacity 0.4s;
 }
 #loading.done { opacity: 0; }
 .loading-plane {
+  position: relative; z-index: 1; /* above the copy while gliding up */
   width: 64px; height: 64px; display: grid; place-items: center;
   background: var(--paper); border: var(--panel-border); border-radius: 50%;
   box-shadow: var(--panel-shadow);
   transform-origin: 50% 50%;
   animation: loading-rock 1.4s ease-in-out infinite;
+  /* separate from transform, which the rocking animation owns */
+  translate: 0 var(--lift, calc((16px + 1.2 * 26px + 10px + 1.3 * 13px) / 2));
+  transition: translate 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
+#loading.has-text .loading-plane { translate: 0 0; }
 .loading-plane svg { display: block; width: 38px; height: 38px; fill: var(--ink); }
-.loading-title { margin: 6px 0 0; font-size: 26px; font-weight: 900; letter-spacing: -0.01em; color: var(--ink); min-height: 1.2em; }
-.loading-text { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 1.3em; }
+.loading-copy {
+  display: grid; justify-items: center; gap: 10px; margin-top: 16px;
+  opacity: 0; transition: opacity 0.5s ease 0.12s;
+}
+#loading.has-text .loading-copy { opacity: 1; }
+.loading-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 900; letter-spacing: -0.01em; color: var(--ink); min-height: 1.2em; }
+.loading-text { margin: 0; font-size: 13px; line-height: 1.3; font-weight: 700; color: var(--muted); min-height: 1.3em; }
 /* rock back and forth around the centre (no vertical bob: combined with the rotation it looked
    like swinging around a point on the rim) */
 @keyframes loading-rock {
   0%, 100% { transform: rotate(-12deg); }
   50% { transform: rotate(12deg); }
 }
-@media (prefers-reduced-motion: reduce) { .loading-plane { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .loading-plane { animation: none; transition: none; } }
 
 /* ---------- phones: burger menu + overlay panel, bottom card ---------- */
 .menu-btn { display: none; }
