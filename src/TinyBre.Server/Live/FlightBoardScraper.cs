@@ -22,8 +22,12 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
     /// </summary>
     const string UserAgent = "tiny-bre/0.1 (non-commercial hobby project; {contact})";
 
-    /// <summary>Content negotiation headers of the flight board requests, as a browser sends them.</summary>
-    const string Accept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+    /// <summary>
+    /// Content negotiation headers of the flight board requests. The site's Cloudflare answers 403
+    /// to requests from US hosting IPs without an Accept header (HttpClient sends none) and to a
+    /// browser-style Accept next to a non-browser User-Agent; "*/*" (as curl sends it) passes.
+    /// </summary>
+    const string Accept = "*/*";
     const string AcceptLanguage = "de-DE,de;q=0.9,en;q=0.8";
 
     protected override async Task ExecuteAsync(CancellationToken ct)
