@@ -224,8 +224,9 @@ function textDecal(text, x, y, angle, h) {
   // 9 m tall characters as on real runways (plane is 32 × 16 m)
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(32, 16), mat);
   mesh.rotation.x = -Math.PI / 2;
-  // text baseline should face the approaching aircraft: rotate so "up" in the texture points along the runway
-  mesh.rotation.z = angle - Math.PI / 2 + Math.PI;
+  // readable for the approaching aircraft: the top of the characters points in the landing
+  // direction (rotation.z = θ turns the texture's "up" to the local direction θ + 90°)
+  mesh.rotation.z = angle - Math.PI / 2;
   mesh.position.set(x, h, -y);
   mesh.renderOrder = 1;
   return mesh;
