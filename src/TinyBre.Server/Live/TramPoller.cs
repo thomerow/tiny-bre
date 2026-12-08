@@ -67,8 +67,9 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
             log.LogDebug(ex, "Tram trip {Trip} could not be looked up", trip.Id);
          }
       }
-      foreach (var id in _tripInfo.Where(kv => now - kv.Value.Seen > TimeSpan.FromHours(6)).Select(kv => kv.Key).ToList())
+      foreach (var id in _tripInfo.Where(kv => now - kv.Value.Seen > TimeSpan.FromHours(6)).Select(kv => kv.Key).ToList()) {
          _tripInfo.Remove(id);
+      }
    }
 
    static List<TramTrip> Parse(JsonElement root) {
@@ -87,11 +88,13 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
             Dep: Ms(s, "departure"), Arr: Ms(s, "arrival"),
             SchedDep: Ms(s, "scheduledDeparture"), SchedArr: Ms(s, "scheduledArrival"),
             Pts: pts);
-         if (!byTrip.TryGetValue(id, out var t))
+         if (!byTrip.TryGetValue(id, out var t)) {
             byTrip[id] = t = (Str(trip, "routeShortName") ?? "?", false, []);
+         }
          t.Segments.Add(seg);
-         if (s.TryGetProperty("realTime", out var rt) && rt.ValueKind == JsonValueKind.True)
+         if (s.TryGetProperty("realTime", out var rt) && rt.ValueKind == JsonValueKind.True) {
             byTrip[id] = t with { RealTime = true };
+         }
       }
       return byTrip.Select(kv => new TramTrip(kv.Key, kv.Value.Line, kv.Value.RealTime,
          kv.Value.Segments.OrderBy(s => s.Dep).ToList())).ToList();

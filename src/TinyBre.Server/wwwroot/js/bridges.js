@@ -41,8 +41,9 @@ export function planBridges(data) {
    // grid of all line segments a bridge could cross
    const CELL = 60, grid = new Map();
    const cellsOf = (x0, y0, x1, y1, fn) => {
-      for (let cx = Math.floor(Math.min(x0, x1) / CELL); cx <= Math.floor(Math.max(x0, x1) / CELL); cx++)
+      for (let cx = Math.floor(Math.min(x0, x1) / CELL); cx <= Math.floor(Math.max(x0, x1) / CELL); cx++) {
          for (let cy = Math.floor(Math.min(y0, y1) / CELL); cy <= Math.floor(Math.max(y0, y1) / CELL); cy++) fn(`${cx},${cy}`);
+      }
    };
    for (const l of data.lines) {
       if (!TRAFFIC.has(l.k) && !RIVER.has(l.k) && !STREAM.has(l.k)) continue;
@@ -114,8 +115,9 @@ function boundsOf(rings) {
 
 function inRing(x, y, r) {
    let c = false;
-   for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2)
+   for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
       if ((r[i + 1] > y) !== (r[j + 1] > y) && x < ((r[j] - r[i]) * (y - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
+   }
    return c;
 }
 
@@ -237,8 +239,9 @@ export function buildBridges(plan, baseHeight, waterTop) {
       if (l.k === 'rail') geo.band(pts, -l.w * 0.225, l.w * 0.225, 0.05, style.ties, 'up', [2.5, 2.5]);
       else if (l.k === 'tram') geo.band(pts, -l.w * 0.25, l.w * 0.25, 0.05, style.color, 'up');
       else {
-         for (const m of markingsFor(l))
+         for (const m of markingsFor(l)) {
             geo.band(pts, m.off - MARKING_LINE_W / 2, m.off + MARKING_LINE_W / 2, 0.05, ROAD_MARKING, 'up', m.dash ? [m.dash, m.gap] : null, keepAt(m.off));
+         }
       }
 
       // cut face where the deck leaves the model
@@ -321,8 +324,8 @@ function deckHeightLookup(paths) {
    return (x, y, kinds) => {
       let best = null, bestD = Infinity;
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      for (let i = cx - 1; i <= cx + 1; i++)
-         for (let j = cy - 1; j <= cy + 1; j++)
+      for (let i = cx - 1; i <= cx + 1; i++) {
+         for (let j = cy - 1; j <= cy + 1; j++) {
             for (const [path, a, b] of grid.get(`${i},${j}`) ?? []) {
                if (kinds && !kinds.includes(path.l.k)) continue;
                const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1;
@@ -330,6 +333,8 @@ function deckHeightLookup(paths) {
                const d = Math.hypot(x - a.x - dx * t, y - a.y - dy * t);
                if (d < path.half && d < bestD) { bestD = d; best = a.h + (b.h - a.h) * t + 0.03; }
             }
+         }
+      }
       return best;
    };
 }
@@ -341,12 +346,13 @@ function deckLookup(paths) {
       const { pts } = path;
       for (let i = 0; i < pts.length - 1; i++) {
          const a = pts[i], b = pts[i + 1], r = path.fillHalf;
-         for (let cx = Math.floor((Math.min(a.x, b.x) - r) / CELL); cx <= Math.floor((Math.max(a.x, b.x) + r) / CELL); cx++)
+         for (let cx = Math.floor((Math.min(a.x, b.x) - r) / CELL); cx <= Math.floor((Math.max(a.x, b.x) + r) / CELL); cx++) {
             for (let cy = Math.floor((Math.min(a.y, b.y) - r) / CELL); cy <= Math.floor((Math.max(a.y, b.y) + r) / CELL); cy++) {
                const k = `${cx},${cy}`;
                if (!grid.has(k)) grid.set(k, []);
                grid.get(k).push([path, a, b]);
             }
+         }
       }
    }
    return (self, x, y, h) => {

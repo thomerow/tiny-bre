@@ -121,7 +121,9 @@ public static class Osm {
             if (tags.GetValueOrDefault("type") is not ("multipolygon" or "boundary")) continue;
             rings = AssembleRings(el);
             if (rings.Count == 0) continue;
-         } else continue;
+         } else {
+            continue;
+         }
 
          // OSM buildings – only used as a fallback outside LoD2 coverage
          if (tags.ContainsKey("building") && rings.Count > 0) {
@@ -143,8 +145,9 @@ public static class Osm {
          var lk = LineKind(tags);
          if (lk is not null && (open is not null || (type == "way" && tags.GetValueOrDefault("area") != "yes"))) {
             var pts = open ?? [.. rings[0], rings[0][0]];
-            foreach (var part in Geometry.ClipLine(pts, box))
+            foreach (var part in Geometry.ClipLine(pts, box)) {
                lines.Add(new LineFeature(lk.Value.Kind, LineWidth(tags, lk.Value.Kind, lk.Value.Width), part, tags));
+            }
          }
       }
       lines = DropCoveredWaterLines(lines, areas);
@@ -163,9 +166,11 @@ public static class Osm {
       return lines.Where(l => {
          if (l.Kind is not ("river" or "canal")) return true;
          var samples = new List<P2>();
-         for (var i = 0; i < l.Pts.Count - 1; i++)
-            for (var t = 0.0; t < 1; t += 0.25)
+         for (var i = 0; i < l.Pts.Count - 1; i++) {
+            for (var t = 0.0; t < 1; t += 0.25) {
                samples.Add(new P2(l.Pts[i].X + (l.Pts[i + 1].X - l.Pts[i].X) * t, l.Pts[i].Y + (l.Pts[i + 1].Y - l.Pts[i].Y) * t));
+            }
+         }
          return samples.Count(InWater) < samples.Count * 0.8;
       }).ToList();
    }
@@ -174,8 +179,9 @@ public static class Osm {
 
    static List<P2> Geom(JsonElement geometry) {
       var list = new List<P2>();
-      foreach (var g in geometry.EnumerateArray())
+      foreach (var g in geometry.EnumerateArray()) {
          if (g.ValueKind == JsonValueKind.Object) list.Add(Area.FromLatLon(g.GetProperty("lat").GetDouble(), g.GetProperty("lon").GetDouble()));
+      }
       return list;
    }
 
@@ -257,7 +263,7 @@ public static class Osm {
    }
 
    static (string Kind, double Width)? LineKind(Dictionary<string, string> t) {
-      if (t.TryGetValue("aeroway", out var a))
+      if (t.TryGetValue("aeroway", out var a)) {
          return a switch {
             "runway" => ("runway", 45),
             "taxiway" => ("taxiway", 23),
@@ -267,6 +273,7 @@ public static class Osm {
             "parking_position" => ("stand_line", 0),
             _ => null,
          };
+      }
       if (t.TryGetValue("highway", out var h)) {
          if (t.GetValueOrDefault("area") == "yes") return null;
          return h switch {
@@ -284,13 +291,14 @@ public static class Osm {
             _ => null,
          };
       }
-      if (t.TryGetValue("railway", out var r))
+      if (t.TryGetValue("railway", out var r)) {
          return r switch {
             "rail" or "light_rail" => ("rail", 4),
             "tram" => ("tram", 3),
             _ => null,
          };
-      if (t.TryGetValue("waterway", out var w))
+      }
+      if (t.TryGetValue("waterway", out var w)) {
          return w switch {
             "river" => ("river", 15),
             "canal" => ("canal", 15),
@@ -298,6 +306,7 @@ public static class Osm {
             "ditch" or "drain" => ("ditch", 2),
             _ => null,
          };
+      }
       return null;
    }
 
@@ -313,8 +322,9 @@ public static class Osm {
    };
 
    static double LineWidth(Dictionary<string, string> t, string kind, double fallback) {
-      if (t.TryGetValue("width", out var w) && double.TryParse(w.Replace(" m", "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 200)
+      if (t.TryGetValue("width", out var w) && double.TryParse(w.Replace(" m", "").Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) && v > 0 && v < 200) {
          return v;
+      }
       // Roads: from the lane count, so dual carriageways are not drawn as wide as the whole road
       if (LaneWidths.TryGetValue(kind, out var lw)) {
          var oneway = t.GetValueOrDefault("oneway") is "yes" or "1" or "-1" || kind is "motorway" or "link";
@@ -327,7 +337,7 @@ public static class Osm {
    }
 
    static string? PointKind(Dictionary<string, string> t) {
-      if (t.GetValueOrDefault("aeroway") is { } a)
+      if (t.GetValueOrDefault("aeroway") is { } a) {
          return a switch {
             "parking_position" => "stand",
             "gate" => "gate",
@@ -337,6 +347,7 @@ public static class Osm {
             "helipad" => "helipad",
             _ => null,
          };
+      }
       if (t.GetValueOrDefault("natural") == "tree") return "tree";
       if (t.GetValueOrDefault("man_made") is "mast" or "tower" or "water_tower") return "tower";
       return null;

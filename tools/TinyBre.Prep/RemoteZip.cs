@@ -50,7 +50,9 @@ public sealed class RemoteZip(HttpClient http, string url) {
          var dataStart = await DataOffsetAsync(0, entries[0]);
          (_entries, _) = await ReadCentralDirectoryAsync(dataStart, entries[0].Size);
          _base = dataStart;
-      } else _entries = entries;
+      } else {
+         _entries = entries;
+      }
    }
 
    /// <summary>Downloads and decompresses one entry.</summary>
@@ -80,8 +82,9 @@ public sealed class RemoteZip(HttpClient http, string url) {
       var tailLen = Math.Min(zipLength, 66000);
       var tail = await RangeAsync(zipStart + zipLength - tailLen, tailLen);
       var eocd = -1;
-      for (var i = tail.Length - 22; i >= 0; i--)
+      for (var i = tail.Length - 22; i >= 0; i--) {
          if (BitConverter.ToUInt32(tail, i) == 0x06054b50) { eocd = i; break; }
+      }
       if (eocd < 0) throw new InvalidDataException("End of central directory not found");
 
       var count = BitConverter.ToUInt16(tail, eocd + 10);
@@ -118,8 +121,9 @@ public sealed class RemoteZip(HttpClient http, string url) {
       using var req = new HttpRequestMessage(HttpMethod.Get, url);
       req.Headers.Range = new RangeHeaderValue(start, start + length - 1);
       using var resp = await http.SendAsync(req);
-      if (resp.StatusCode != System.Net.HttpStatusCode.PartialContent)
+      if (resp.StatusCode != System.Net.HttpStatusCode.PartialContent) {
          throw new InvalidOperationException($"Server does not support range requests ({resp.StatusCode})");
+      }
       return await resp.Content.ReadAsByteArrayAsync();
    }
 }

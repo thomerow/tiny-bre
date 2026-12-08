@@ -186,7 +186,7 @@ export function buildAircraft(spec, livery, toon) {
       const count = kind === 'wide4' ? 4 : 2;
       const er = r * (wide ? 0.62 : 0.55), el = L * 0.11;
       const spots = count === 4 ? [0.3, 0.6] : [0.33];
-      for (const f of spots)
+      for (const f of spots) {
          for (const side of [-1, 1]) {
             const eng = new THREE.Mesh(new THREE.CylinderGeometry(er, er * 0.85, el, 12), mat.engine);
             eng.rotation.z = Math.PI / 2;
@@ -198,6 +198,7 @@ export function buildAircraft(spec, livery, toon) {
             intake.position.set(eng.position.x + el / 2 + 0.02, eng.position.y, z);
             g.add(intake);
          }
+      }
    } else if (kind === 'tjet' || kind === 'bizjet') {
       const er = r * 0.5, el = L * 0.16;
       for (const side of [-1, 1]) {

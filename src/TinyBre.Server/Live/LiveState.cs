@@ -48,8 +48,9 @@ public sealed class LiveState {
 
    /// <summary>Returns a consistent copy of the aircraft, board and weather together with the source status.</summary>
    public (IReadOnlyList<AircraftDto> Aircraft, BoardSnapshot Board, WeatherInfo? Weather, SourceStatus Status) Read() {
-      lock (_lock)
+      lock (_lock) {
          return (_aircraft, _board, _weather,
             new SourceStatus(_adsbSource, _adsbAt, _board.FetchedAt, _weather?.ObservedAt is null ? null : DateTimeOffset.UtcNow));
+      }
    }
 }

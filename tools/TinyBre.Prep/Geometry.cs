@@ -43,7 +43,9 @@ public static class Geometry {
             if (curIn) {
                if (!prevIn) output.Add(Intersect(prev, cur, b, edge));
                output.Add(cur);
-            } else if (prevIn) output.Add(Intersect(prev, cur, b, edge));
+            } else if (prevIn) {
+               output.Add(Intersect(prev, cur, b, edge));
+            }
          }
       }
       return output;
@@ -88,8 +90,9 @@ public static class Geometry {
    /// <summary>Shoelace area; positive for counter-clockwise rings.</summary>
    public static double SignedArea(IReadOnlyList<P2> ring) {
       double s = 0;
-      for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
+      for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++) {
          s += (ring[j].X - ring[i].X) * (ring[j].Y + ring[i].Y);
+      }
       return s / 2;
    }
 
@@ -98,10 +101,12 @@ public static class Geometry {
    /// <param name="ring">Polygon ring, start point not repeated.</param>
    public static bool PointInRing(P2 p, IReadOnlyList<P2> ring) {
       var inside = false;
-      for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
+      for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++) {
          if ((ring[i].Y > p.Y) != (ring[j].Y > p.Y) &&
-            p.X < (ring[j].X - ring[i].X) * (p.Y - ring[i].Y) / (ring[j].Y - ring[i].Y) + ring[i].X)
+            p.X < (ring[j].X - ring[i].X) * (p.Y - ring[i].Y) / (ring[j].Y - ring[i].Y) + ring[i].X) {
             inside = !inside;
+         }
+      }
       return inside;
    }
 
@@ -151,8 +156,9 @@ public static class Geometry {
          }
          if (!found) break; // degenerate polygon: fan-triangulate the rest
       }
-      if (idx.Count >= 3)
+      if (idx.Count >= 3) {
          for (var i = 1; i < idx.Count - 1; i++) tris.AddRange([idx[0], idx[i], idx[i + 1]]);
+      }
       return tris;
    }
 

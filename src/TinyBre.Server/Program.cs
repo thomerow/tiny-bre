@@ -38,8 +38,9 @@ builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
 
 var app = builder.Build();
 
-if (string.IsNullOrEmpty(contact))
+if (string.IsNullOrEmpty(contact)) {
    app.Logger.LogWarning("TinyBre:Contact is not set. Transitous asks for a way of contact in the User-Agent; set it in appsettings.json or via the environment variable TinyBre__Contact.");
+}
 
 app.UseResponseCompression();
 app.UseDefaultFiles();

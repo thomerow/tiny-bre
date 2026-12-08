@@ -53,9 +53,9 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
             response.EnsureSuccessStatusCode();
             var html = await response.Content.ReadAsStringAsync(ct);
             var board = Parse(html);
-            if (board.Dep.Count + board.Arr.Count == 0)
+            if (board.Dep.Count + board.Arr.Count == 0) {
                log.LogWarning("Flight board: no flights parsed – HTML structure changed?");
-            else {
+            } else {
                state.SetBoard(board);
                log.LogInformation("Flight board: {Dep} departures, {Arr} arrivals", board.Dep.Count, board.Arr.Count);
             }

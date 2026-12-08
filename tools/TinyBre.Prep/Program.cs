@@ -44,13 +44,15 @@ async Task RunAllAsync(bool refreshOsm) {
    Console.WriteLine($"  {areas.Count} areas, {lines.Count} lines, {points.Count} points, {fallback.Count}/{buildings.Count} OSM fallback buildings");
    Osm.Write(outDir, areas, lines, points, fallback);
 
-   foreach (var f in new[] { "airport.json", "buildings.bin", "buildings.json" })
+   foreach (var f in new[] { "airport.json", "buildings.bin", "buildings.json" }) {
       Console.WriteLine($"  {f}: {new FileInfo(Path.Combine(outDir, f)).Length / 1e6:F1} MB");
+   }
 }
 
 static string FindRepoRoot() {
    var dir = new DirectoryInfo(AppContext.BaseDirectory);
-   while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TinyBre.sln")) && !File.Exists(Path.Combine(dir.FullName, "TinyBre.slnx")))
+   while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "TinyBre.sln")) && !File.Exists(Path.Combine(dir.FullName, "TinyBre.slnx"))) {
       dir = dir.Parent;
+   }
    return dir?.FullName ?? throw new InvalidOperationException("Repository root not found");
 }

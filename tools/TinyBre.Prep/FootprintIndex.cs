@@ -17,11 +17,12 @@ public sealed class FootprintIndex {
          if (f.Count < 3) continue;
          int x0 = (int)Math.Floor(f.Min(p => p.X) / Cell), x1 = (int)Math.Floor(f.Max(p => p.X) / Cell);
          int y0 = (int)Math.Floor(f.Min(p => p.Y) / Cell), y1 = (int)Math.Floor(f.Max(p => p.Y) / Cell);
-         for (var x = x0; x <= x1; x++)
+         for (var x = x0; x <= x1; x++) {
             for (var y = y0; y <= y1; y++) {
                if (!_grid.TryGetValue((x, y), out var list)) _grid[(x, y)] = list = [];
                list.Add(f);
             }
+         }
       }
    }
 
@@ -38,15 +39,17 @@ public sealed class FootprintIndex {
       double x0 = ring.Min(p => p.X), x1 = ring.Max(p => p.X), y0 = ring.Min(p => p.Y), y1 = ring.Max(p => p.Y);
       var step = Math.Max(1.0, Math.Sqrt((x1 - x0) * (y1 - y0) / 100));
       int inside = 0, covered = 0;
-      for (var x = x0 + step / 2; x < x1; x += step)
+      for (var x = x0 + step / 2; x < x1; x += step) {
          for (var y = y0 + step / 2; y < y1; y += step) {
             var p = new P2(x, y);
             if (!Geometry.PointInRing(p, ring)) continue;
             inside++;
             if (Covers(p)) covered++;
          }
-      if (inside == 0) // tiny or sliver polygon: fall back to its vertex average
+      }
+      if (inside == 0) { // tiny or sliver polygon: fall back to its vertex average
          return Covers(new P2(ring.Average(p => p.X), ring.Average(p => p.Y))) ? 1 : 0;
+      }
       return (double)covered / inside;
    }
 }

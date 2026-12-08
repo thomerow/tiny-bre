@@ -445,12 +445,13 @@ class TrackIndex {
             const seg = [p[i], p[i + 1], p[i + 2], p[i + 3]];
             const x0 = Math.min(seg[0], seg[2]) - SNAP_M, x1 = Math.max(seg[0], seg[2]) + SNAP_M;
             const y0 = Math.min(seg[1], seg[3]) - SNAP_M, y1 = Math.max(seg[1], seg[3]) + SNAP_M;
-            for (let cx = Math.floor(x0 / this.cell); cx <= Math.floor(x1 / this.cell); cx++)
+            for (let cx = Math.floor(x0 / this.cell); cx <= Math.floor(x1 / this.cell); cx++) {
                for (let cy = Math.floor(y0 / this.cell); cy <= Math.floor(y1 / this.cell); cy++) {
                   const k = `${cx},${cy}`;
                   if (!this.grid.has(k)) this.grid.set(k, []);
                   this.grid.get(k).push(seg);
                }
+            }
          }
       }
    }

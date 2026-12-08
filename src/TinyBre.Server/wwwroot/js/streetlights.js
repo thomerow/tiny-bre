@@ -206,12 +206,14 @@ export class StreetLights {
       spots.forEach(([x, y], i) => {
          let best = null, bd = TREE_REACH;
          const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-         for (let a = cx - 1; a <= cx + 1; a++)
-            for (let b = cy - 1; b <= cy + 1; b++)
+         for (let a = cx - 1; a <= cx + 1; a++) {
+            for (let b = cy - 1; b <= cy + 1; b++) {
                for (const l of grid.get(`${a},${b}`) ?? []) {
                   const d = Math.hypot(l.hx - x, l.hy - y);
                   if (d < bd) { bd = d; best = l; }
                }
+            }
+         }
          if (!best) return;
          data.set([best.hx, best.base + best.height, -best.hy, 1 - THREE.MathUtils.smoothstep(bd, TREE_REACH * 0.5, TREE_REACH)], 4 * i);
          lit++;
@@ -289,9 +291,11 @@ function placeLamps({ lines, areas, box }, surfaceAt, deckAt) {
    const grid = new Map(), CELL = MIN_GAP;
    const near = (x, y) => {
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      for (let i = cx - 1; i <= cx + 1; i++)
-         for (let j = cy - 1; j <= cy + 1; j++)
+      for (let i = cx - 1; i <= cx + 1; i++) {
+         for (let j = cy - 1; j <= cy + 1; j++) {
             for (const l of grid.get(`${i},${j}`) ?? []) if (Math.hypot(l.x - x, l.y - y) < MIN_GAP) return true;
+         }
+      }
       return false;
    };
    const add = (lamp) => {
@@ -385,13 +389,15 @@ function airsideTest(areas, lines) {
          if (q.rings.reduce((inside, r) => inside !== inRing(r, x, y), false)) return true; // even-odd: holes stay out
       }
       const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
-      for (let i = cx - 2; i <= cx + 2; i++)
-         for (let j = cy - 2; j <= cy + 2; j++)
+      for (let i = cx - 2; i <= cx + 2; i++) {
+         for (let j = cy - 2; j <= cy + 2; j++) {
             for (const [ax, ay, bx, by, d] of grid.get(`${i},${j}`) ?? []) {
                const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
                const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
                if (Math.hypot(x - ax - dx * u, y - ay - dy * u) < d) return true;
             }
+         }
+      }
       return false;
    };
 }

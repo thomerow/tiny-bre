@@ -23,9 +23,11 @@ public static partial class Lod2 {
          .Select(c => { var (lat, lon) = TinyBre.Server.Geo.LocalProjection.ToWgs84(c.Item1, c.Item2); return Utm.FromWgs84(lat, lon); }).ToList();
       int e0 = (int)Math.Floor(corners.Min(c => c.E) / 2000) * 2, e1 = (int)Math.Floor(corners.Max(c => c.E) / 2000) * 2;
       int n0 = (int)Math.Floor(corners.Min(c => c.N) / 2000) * 2, n1 = (int)Math.Floor(corners.Max(c => c.N) / 2000) * 2;
-      for (var e = e0; e <= e1; e += 2)
-         for (var n = n0; n <= n1; n += 2)
+      for (var e = e0; e <= e1; e += 2) {
+         for (var n = n0; n <= n1; n += 2) {
             yield return (e, n);
+         }
+      }
    }
 
    /// <summary>Downloads the required tiles (cached) and returns their paths.</summary>
@@ -98,8 +100,11 @@ public static partial class Lod2 {
                if (r.LocalName == "Building" && id is not null) {
                   if (seen.Add(id) && Emit(polys, Category(function), function, pos, kinds, idx, footprints)) count++;
                   id = null; function = null; polys.Clear();
-               } else if (r.LocalName is "RoofSurface" or "WallSurface" or "GroundSurface" or "ClosureSurface") surface = null;
-               else if (r.LocalName == "interior") interior = false;
+               } else if (r.LocalName is "RoofSurface" or "WallSurface" or "GroundSurface" or "ClosureSurface") {
+                  surface = null;
+               } else if (r.LocalName == "interior") {
+                  interior = false;
+               }
                continue;
             }
             if (r.NodeType != XmlNodeType.Element) continue;

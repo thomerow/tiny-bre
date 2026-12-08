@@ -82,8 +82,9 @@ public static class Airlines {
    public static (string Prefix, string Number)? SplitCallsign(string? callsign) {
       if (string.IsNullOrWhiteSpace(callsign) || callsign.Length < 4) return null;
       var cs = callsign.Trim().ToUpperInvariant();
-      if (!char.IsLetter(cs[0]) || !char.IsLetter(cs[1]) || !char.IsLetter(cs[2]) || !char.IsDigit(cs[3]))
+      if (!char.IsLetter(cs[0]) || !char.IsLetter(cs[1]) || !char.IsLetter(cs[2]) || !char.IsDigit(cs[3])) {
          return null;
+      }
       return (cs[..3], cs[3..]);
    }
 

@@ -375,12 +375,13 @@ function buildTrees(data, toonMaterial) {
       if (a.k === 'park' && Math.abs(ringArea(outer)) > MAX_SCATTER_PARK_M2) continue;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (let i = 0; i < outer.length; i += 2) { x0 = Math.min(x0, outer[i]); x1 = Math.max(x1, outer[i]); y0 = Math.min(y0, outer[i + 1]); y1 = Math.max(y1, outer[i + 1]); }
-      for (let x = x0; x <= x1; x += spacing)
+      for (let x = x0; x <= x1; x += spacing) {
          for (let y = y0; y <= y1; y += spacing) {
             const px = x + (rnd() - 0.5) * spacing * 0.8, py = y + (rnd() - 0.5) * spacing * 0.8;
             const size = a.k === 'scrub' ? 0.6 : 0.8 + rnd() * 0.5;
             if (pointInRing(px, py, outer) && !blocked(px, py)) spots.push([px, py, size]);
          }
+      }
    }
 
    const group = new THREE.Group();

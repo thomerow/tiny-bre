@@ -110,8 +110,9 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes, Parked
    static double? MinutesFromNow(FlightInfo f, DateTimeOffset nowLocal) {
       var t = ParseTime(f.Est) ?? ParseTime(f.Sched);
       if (t is null) return null;
-      if (DateOnly.TryParse(f.Date, out var day))
+      if (DateOnly.TryParse(f.Date, out var day)) {
          return (day.ToDateTime(TimeOnly.FromTimeSpan(t.Value)) - nowLocal.DateTime).TotalMinutes;
+      }
       var diff = t.Value - nowLocal.TimeOfDay;
       // midnight wrap: 23:50 vs. 00:10
       if (diff.TotalHours > 12) diff -= TimeSpan.FromDays(1);
