@@ -2,3 +2,6 @@
 
 # Switch to Egyptian braces and 3-space indentation
 7b3f37eefd387167dd7ad3524d42522764bca867
+
+# Braces around multi-line control statement bodies
+920c49fe9da7da9f9a78f4ee097ca1d7e8f3972c
