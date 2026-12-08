@@ -1,0 +1,4 @@
+# Pure formatting commits, skipped by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs)
+
+# Switch to Egyptian braces and 3-space indentation
+7b3f37eefd387167dd7ad3524d42522764bca867
