@@ -25,6 +25,12 @@ const TYPES = {
 
 const BY_CATEGORY = { A1: ['ga', 8.3, 11], A2: ['bizjet', 16, 16], A3: ['jet', 38, 35], A4: ['jet', 47, 38], A5: ['wide', 64, 61], A7: ['heli', 11, 11], B1: ['ga', 7, 15], B6: ['ga', 3, 3] };
 
+/**
+ * Rough model spec of an aircraft type.
+ * @param {string|null} type ICAO type designator, e.g. 'A20N'.
+ * @param {string|null} category ADS-B emitter category, used when the type is unknown.
+ * @returns {{kind: string, length: number, span: number}} Model kind ('jet', 'prop', 'wide', 'heli' …), length and span in metres.
+ */
 export function specFor(type, category) {
    const s = TYPES[type] ?? BY_CATEGORY[category] ?? ['jet', 36, 34];
    return { kind: s[0], length: s[1], span: s[2] };
@@ -53,6 +59,12 @@ const LIVERIES = {
 const DEFAULT_LIVERY = [0xffffff, 0xd5dbe3, 0x8aa0b8, 0xd5dbe3];
 const GA_ACCENTS = [0xe63946, 0x1d7fc1, 0x2a9d8f, 0xf4a261, 0x6d597a];
 
+/**
+ * Livery colours of an aircraft.
+ * @param {string|null} livery ICAO airline code from the server, e.g. 'DLH'.
+ * @param {string|null} hex ICAO address; picks a stable stripe colour for aircraft without an airline livery.
+ * @returns {number[]} [fuselage, tail, accent, engine] as sRGB hex.
+ */
 export function liveryFor(livery, hex) {
    if (livery && LIVERIES[livery]) return LIVERIES[livery];
    // GA aircraft get a stable random stripe colour from their ICAO hex

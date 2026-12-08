@@ -11,8 +11,9 @@ const MOBILE = window.matchMedia('(max-width: 640px)');
 const TOUCH = window.matchMedia('(pointer: coarse)');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Side panel (board, weather, credits) and the aircraft detail card. */
+/** Side panel (board, weather, credits) and the detail card for aircraft and trams. */
 export class Ui {
+   /** @param {HTMLElement} root The #ui element with the drawer, panel and card containers from index.html. */
    constructor(root) {
       this.root = root;
       this.snapshot = null;
@@ -51,19 +52,33 @@ export class Ui {
       this.render();
    }
 
+   /**
+    * Shows a new /api/live snapshot and marks the connection as live.
+    * @param {object} s The snapshot.
+    */
    setSnapshot(s) {
       this.snapshot = s;
       this.lastOk = Date.now();
       this.render();
    }
 
+   /**
+    * Shows the detail card for an aircraft or a tram, or hides it.
+    * @param {object|null} aircraft Aircraft from the snapshot, tram data from Trams.info, or null.
+    */
    setSelected(aircraft) {
       this.selected = aircraft;
       this.renderCard();
    }
 
+   /** @returns {boolean} Whether the side panel is open. */
    get drawerOpen() { return !this.drawer.classList.contains('collapsed'); }
 
+   /**
+    * Opens or closes the side panel.
+    * @param {boolean} open
+    * @param {boolean} [remember=true] Store the state for the next visit (desktop only).
+    */
    setDrawer(open, remember = true) {
       this.drawer.classList.toggle('collapsed', !open);
       if (remember && !MOBILE.matches) localStorage.setItem(DRAWER_KEY, open ? 'open' : 'collapsed');
@@ -75,6 +90,7 @@ export class Ui {
       if (MOBILE.matches && this.drawerOpen) this.setDrawer(false, false);
    }
 
+   /** Re-renders panel, menu button and card, e.g. after new data or a language switch. */
    render() {
       // Replace the markup only when it changed: rebuilding it every poll would swallow taps
       // that land in between (the touched element disappears before "click" fires).
@@ -88,6 +104,7 @@ export class Ui {
       this.renderCard();
    }
 
+   /** Updates labels and state of the drawer handle and the menu button. */
    renderHandle() {
       const open = this.drawerOpen;
       const label = t(open ? 'hidePanel' : 'showPanel');
@@ -99,6 +116,7 @@ export class Ui {
       this.menuBtn.classList.toggle('open', open);
    }
 
+   /** Shows, updates or hides the detail card for the current selection. */
    renderCard() {
       const card = this.root.querySelector('.card');
       card.hidden = !this.selected;
@@ -107,6 +125,10 @@ export class Ui {
       if (html !== this._cardHtml) { this._cardHtml = html; card.innerHTML = html; }
    }
 
+   /**
+    * Connection state: offline after 30 s without a snapshot, stale when the ADS-B data is older than 20 s.
+    * @returns {[string, string]} CSS class and localized label.
+    */
    status() {
       const age = Date.now() - this.lastOk;
       const adsbAge = this.snapshot?.sources?.adsbAt ? Date.now() - Date.parse(this.snapshot.sources.adsbAt) : Infinity;
@@ -115,6 +137,7 @@ export class Ui {
       return ['live', t('live')];
    }
 
+   /** @returns {string} Markup of the side panel. */
    panelHtml() {
       const s = this.snapshot;
       const [cls, label] = this.status();
@@ -136,6 +159,12 @@ export class Ui {
          </footer>`;
    }
 
+   /**
+    * Collapsible panel section; the body is only rendered while the section is open.
+    * @param {string} id Key in this.open.
+    * @param {string} title Plain text, escaped here.
+    * @param {string} body Markup.
+    */
    section(id, title, body) {
       return `
          <section class="${this.open[id] ? 'open' : ''}">
@@ -144,6 +173,7 @@ export class Ui {
          </section>`;
    }
 
+   /** @returns {string} Markup of the flight board tab that is selected. */
    boardHtml() {
       const board = this.snapshot?.board;
       if (!board?.fetchedAt) return `<p class="muted">${esc(t('boardUnavailable'))}</p>`;
@@ -176,6 +206,7 @@ export class Ui {
          </table>`;
    }
 
+   /** @returns {string} Markup of the decoded METAR. */
    weatherHtml() {
       const w = this.snapshot?.weather;
       if (!w) return `<p class="muted">${esc(t('weatherUnavailable'))}</p>`;
@@ -198,12 +229,17 @@ export class Ui {
          <p class="muted small">${esc(t('atisNote'))}${w.observedAt ? ` ${esc(t('observed'))} ${fmt.time(new Date(w.observedAt))}` : ''}</p>`;
    }
 
+   /** @returns {string} Markup of the data sources and the disclaimer. */
    attributionHtml() {
       return `
          <ul class="credits">${t('sources').map(([what, who, url]) => `<li><span>${esc(what)}</span><a href="${esc(url)}" target="_blank" rel="noopener">${esc(who)}</a></li>`).join('')}</ul>
          <p class="muted small">${esc(t('disclaimer'))}</p>`;
    }
 
+   /**
+    * @param {object} a Aircraft from the snapshot, or tram data (kind 'tram').
+    * @returns {string} Markup of the detail card.
+    */
    cardHtml(a) {
       if (a.kind === 'tram') return this.tramCardHtml(a);
       const f = a.flight;

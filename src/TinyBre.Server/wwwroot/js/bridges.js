@@ -27,6 +27,10 @@ const RIVER = new Set(['river', 'canal']);
 const FOOT = new Set(['path', 'track', 'pedestrian']); // only these arch over water
 const STREAM = new Set(['stream', 'ditch']);
 
+/**
+ * Whether an airport.json line is drawn as a bridge deck (rivers and streams on bridges, i.e. aqueducts, are not).
+ * @param {{k: string, t?: object}} l Line with kind and tags.
+ */
 export const isBridge = (l) => l.t?.bridge && l.t.bridge !== 'no' && LINE_STYLE[l.k] && !RIVER.has(l.k) && !STREAM.has(l.k);
 
 /** Finds bridges, how high each must be (what it crosses) and which ones form one structure. */
@@ -483,6 +487,7 @@ class GeometryBuilder {
       }
    }
 
+   /** @returns {THREE.BufferGeometry} The collected faces with vertex colours and normals. */
    build() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

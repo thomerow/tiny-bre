@@ -11,17 +11,19 @@ import * as THREE from 'three';
 // below the share for its category, so windows go dark one by one as the evening goes on.
 // Far away, where the grid is finer than a pixel, it fades into an even glow.
 
-// categories as in buildings.json: residential, small, work, public, transport, unknown
+/** Building categories by index, as in buildings.json. */
 export const BUILDING_CATEGORIES = ['residential', 'small', 'work', 'public', 'transport', 'unknown'];
-export const ROOF = 10; // added to the category on roof surfaces
+/** Added to the category on roof surfaces. */
+export const ROOF = 10;
+
+const MIN_WALL_AREA = 6; // m², largest triangle of a wall
 
 /**
  * Adds the attribute `wdir` (vec2): the horizontal outward direction of the wall a vertex belongs
  * to, taken from its largest triangle so that it is the same all over a wall even where the
  * polygon is not quite planar; (0, 0) on roofs, other non-vertical faces and small faces.
+ * @param {THREE.BufferGeometry} geo Building geometry, indexed or not; changed in place.
  */
-const MIN_WALL_AREA = 6; // m², largest triangle of a wall
-
 export function addWallDirections(geo) {
    const pos = geo.attributes.position.array;
    const n = geo.attributes.position.count;

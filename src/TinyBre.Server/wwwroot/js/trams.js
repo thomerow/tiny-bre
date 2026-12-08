@@ -8,11 +8,6 @@ import { t } from './i18n.js';
 import { LIGHT_LAYER } from './lights.js';
 import { makeGlowMaterial, radialTexture } from './streetlights.js';
 
-// Trams from /api/trams (Transitous): each trip is a chain of segments between stops with
-// departure/arrival times (real time where available). A tram runs along the segment polyline
-// with an acceleration/braking profile and waits at stops. The polyline is matched onto the OSM
-// tracks once per trip ("rail"); the three sections then ride as one jointed chain on that rail.
-
 const POLL_MS = 30000;
 // Bremen GT8N-1 style: three sections joined by bellows, red cabs, light grey body
 const CAR_LENS = [12.2, 10.6, 12.2], CAR_GAP = 0.7;
@@ -38,7 +33,19 @@ const LAMP_X = CAR_LENS[0] / 2 + 0.9, LAMP_Y = 1.2, LAMP_Z = (WIDTH / 2) * 0.62;
 const HEADLIGHT = 0xfff3d6, TAILLIGHT = 0xff2a1c;
 const BEAM_LEN = 9, BEAM_W = 4.2;       // m: pool of the headlights on the track ahead
 
+/**
+ * Trams from /api/trams (Transitous): each trip is a chain of segments between stops with
+ * departure/arrival times (real time where available). A tram runs along the segment polyline
+ * with an acceleration/braking profile and waits at stops. The polyline is matched onto the OSM
+ * tracks once per trip ("rail"); the three sections then ride as one jointed chain on that rail.
+ */
 export class Trams {
+   /**
+    * @param {import('./scene.js').Stage} stage Stage the trams are added to.
+    * @param {object} airport The airport.json data (model extent and tram tracks).
+    * @param {HTMLElement} labels Element that holds the line number labels.
+    * @param {(x: number, y: number, kind: string) => number} surfaceAt Height of a line kind's surface at a local position, on bridge decks included.
+    */
    constructor(stage, airport, labels, surfaceAt) {
       this.stage = stage;
       this.labels = labels;
@@ -97,6 +104,7 @@ export class Trams {
       for (const tram of this.trams.values()) tram.lamps.visible = on > 0.001;
    }
 
+   /** Polls /api/trams now and every 30 s; a failed poll keeps the trams that are running. */
    start() {
       const poll = async () => {
          try {
@@ -110,6 +118,10 @@ export class Trams {
       setInterval(poll, POLL_MS);
    }
 
+   /**
+    * Takes a new /api/trams response: adds new trips, updates running ones and removes the rest.
+    * @param {{now: number, trips: object[]}} data
+    */
    update(data) {
       this.clockOffset = data.now - Date.now();
       const seen = new Set();
@@ -260,6 +272,10 @@ export class Trams {
       return best ? { id: best, d: bestD } : null;
    }
 
+   /**
+    * Selects a tram (or clears the selection) and notifies onSelect with its info card data.
+    * @param {string|null} id Trip id, or null to clear.
+    */
    select(id) {
       this.selected = id;
       this._lastInfo = 0;
@@ -287,6 +303,7 @@ export class Trams {
       };
    }
 
+   /** @returns {object|undefined} The tram of a trip, if it is running. */
    get(id) { return this.trams.get(id); }
 }
 
@@ -418,6 +435,7 @@ function railS(rail, s) {
 
 /** OSM tram tracks in a grid; snaps to the track on the right of the travel direction. */
 class TrackIndex {
+   /** @param {object[]} lines Tram track lines from airport.json. */
    constructor(lines) {
       this.cell = 25;
       this.grid = new Map();
@@ -532,6 +550,10 @@ function carGeometry(len, kind) {
 class BoxMerger {
    constructor() { this.pos = []; this.nrm = []; this.col = []; }
 
+   /**
+    * Adds a box of size (sx, sy, sz) centred at (x, y, z), optionally rotated about z first.
+    * @param {number} hex Colour as sRGB hex.
+    */
    box(sx, sy, sz, x, y, z, hex, rotZ = 0) {
       const g = new THREE.BoxGeometry(sx, sy, sz).toNonIndexed();
       if (rotZ) g.rotateZ(rotZ);
@@ -583,6 +605,7 @@ class BoxMerger {
       }
    }
 
+   /** @returns {THREE.BufferGeometry} The collected faces with normals and vertex colours. */
    build() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

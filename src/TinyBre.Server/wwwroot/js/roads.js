@@ -83,12 +83,21 @@ export function subPolyline(p, from, to) {
    return out.length >= 4 ? out : null;
 }
 
+/**
+ * Length of a polyline.
+ * @param {number[]} p Flat [x0, y0, x1, y1, …] in metres.
+ * @returns {number} Length in metres.
+ */
 export function polylineLength(p) {
    let s = 0;
    for (let i = 0; i < p.length / 2 - 1; i++) s += Math.hypot(p[2 * i + 2] - p[2 * i], p[2 * i + 3] - p[2 * i + 1]);
    return s;
 }
 
+/**
+ * Map key for a point, rounded to 0.1 m, so that way ends sharing an OSM node compare equal.
+ * @returns {string}
+ */
 export const pointKey = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
 
 /**

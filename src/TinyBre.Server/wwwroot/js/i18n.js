@@ -188,6 +188,7 @@ const STRINGS = {
    },
 };
 
+/** The supported UI locales: ['en-US', 'de-DE']. */
 export const LOCALES = Object.keys(STRINGS);
 let locale = pickLocale();
 
@@ -197,8 +198,13 @@ function pickLocale() {
    return (navigator.languages ?? [navigator.language]).some((l) => l?.toLowerCase().startsWith('de')) ? 'de-DE' : 'en-US';
 }
 
+/** @returns {string} The current UI locale, 'de-DE' or 'en-US'. */
 export function getLocale() { return locale; }
 
+/**
+ * Switches the UI language and remembers the choice; unknown locales are ignored. The caller re-renders.
+ * @param {string} l 'de-DE' or 'en-US'.
+ */
 export function setLocale(l) {
    if (!STRINGS[l]) return;
    locale = l;
@@ -206,7 +212,15 @@ export function setLocale(l) {
    document.documentElement.lang = l;
 }
 
-/** Translate a key; functions are called with the extra arguments. */
+/**
+ * Translates a key into the current locale, falling back to en-US and then to the key itself.
+ * @param {string} key Key in the string tables.
+ * @param {...any} args Arguments for strings that are functions (plurals, numbers).
+ * @returns {string}
+ * @example
+ * t('departures');        // 'Abflüge' in de-DE
+ * t('aircraftCount', 3);  // '3 Flugzeuge in der Nähe'
+ */
 export function t(key, ...args) {
    const v = STRINGS[locale][key] ?? STRINGS['en-US'][key] ?? key;
    return typeof v === 'function' ? v(...args) : v;
@@ -229,6 +243,12 @@ export function boardStatus(raw) {
    return key ? t(`status_${key}`) : raw;
 }
 
+/**
+ * Number and time formatting in the current locale; times in Bremen local time.
+ * @example
+ * fmt.number(1013.2, 1);   // '1.013,2' in de-DE
+ * fmt.time(new Date());    // '14:05'
+ */
 export const fmt = {
    number: (n, digits = 0) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n),
    time: (date) => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(date),

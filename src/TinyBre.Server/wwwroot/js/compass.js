@@ -5,10 +5,6 @@
 
 import { getLocale, t } from './i18n.js';
 
-// A floating comic compass rose in the top-right corner. It is plain SVG laid out in CSS 3D:
-// the rose is tilted and turned with the camera, so it shows heading and tilt at a glance; the
-// letters stand upright facing the viewer. Clicking it turns the map back to north.
-
 const INK = '#2b2233', PAPER = '#fffdf7';
 const MAIN = { light: PAPER, dark: '#8b8496' };
 const NORTH = { light: '#ff6a5c', dark: '#c8352b' };
@@ -55,7 +51,16 @@ function needleSvg() {
    </svg>`;
 }
 
+/**
+ * A floating comic compass rose in the top-right corner. It is plain SVG laid out in CSS 3D:
+ * the rose is tilted and turned with the camera, so it shows heading and tilt at a glance; the
+ * letters stand upright facing the viewer. Clicking it turns the map back to north.
+ */
 export class Compass {
+   /**
+    * @param {HTMLElement} parent Element the compass button is added to.
+    * @param {import('./scene.js').Stage} stage Stage whose camera the rose follows.
+    */
    constructor(parent, stage) {
       this.stage = stage;
       const el = document.createElement('button');

@@ -67,6 +67,12 @@ const fragmentShader = /* glsl */ `
       gl_FragColor = vec4(vColor * (core * 1.4 + halo), a);
    }`;
 
+/**
+ * Point sprite material shared by the airfield and aircraft lights. Its uniforms are driven per
+ * frame: on (0…1), level (brightness stage), rabbit (sequenced flashers running), activeDir (the
+ * direction directional lights face, in degrees), time, scale and glow.
+ * @returns {THREE.ShaderMaterial}
+ */
 export function makeLightMaterial() {
    return new THREE.ShaderMaterial({
       uniforms: {
@@ -116,6 +122,7 @@ export function lightGeometry(list, localCoords = true) {
 
 /** Airfield lights: runway, approach, threshold, taxiway edge and PAPI. */
 export class AirfieldLights {
+   /** @param {object} airport The airport.json data (runway, navigation aids, taxiways). */
    constructor(airport) {
       this.material = makeLightMaterial();
       const runway = airport.lines.find((l) => l.k === 'runway' && l.t?.ref === '08/26');

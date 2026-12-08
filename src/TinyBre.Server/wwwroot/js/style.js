@@ -84,6 +84,12 @@ export const MARKING_LINE_W = 0.35;
 // dash/gap in metres: motorway lane lines 6/12, urban centre and lane lines 3/6
 export const MARKING_DASH = { motorway: [6, 12], urban: [3, 6] };
 
+/**
+ * Scales the channels of a colour, e.g. to darken it for outlines.
+ * @param {number} hex sRGB hex.
+ * @param {number} f Factor per channel; results are capped at 255.
+ * @returns {number} sRGB hex.
+ */
 export function shade(hex, f) {
    const r = Math.min(255, ((hex >> 16) & 255) * f);
    const g = Math.min(255, ((hex >> 8) & 255) * f);

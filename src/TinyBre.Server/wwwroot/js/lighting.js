@@ -20,6 +20,7 @@ const NEAR_M = 25000, LOW_FT = 6000; // airborne traffic that needs the runway s
  * - The sequenced flashers ("rabbit") only run in poor visibility.
  */
 export class LightingSchedule {
+   /** The lights start off; traffic in the quiet hours keeps them on for a while. */
    constructor() {
       this.lastTraffic = -Infinity;
    }

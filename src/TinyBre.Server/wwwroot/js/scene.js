@@ -7,14 +7,18 @@ import * as THREE from 'three';
 import { BACKGROUND, INK } from './style.js';
 import { LIGHT_LAYER } from './lights.js';
 
+const GESTURE_DECIDE_PX = 10;  // two-finger movement before deciding between tilt and rotate/zoom
+const GESTURE_GIVE_UP_PX = 48; // still ambiguous after this much finger travel → rotate/zoom
+
 /**
  * Renderer, oblique orthographic camera with map-style controls, toon lighting and
  * a screen-space ink outline pass (edges from depth and normal discontinuities).
  */
-const GESTURE_DECIDE_PX = 10;  // two-finger movement before deciding between tilt and rotate/zoom
-const GESTURE_GIVE_UP_PX = 48; // still ambiguous after this much finger travel → rotate/zoom
-
 export class Stage {
+   /**
+    * @param {HTMLElement} container Element the canvas is added to; the view fills it.
+    * @param {number[]} box Model extent [minX, minY, maxX, maxY] in local metres; panning stays inside it.
+    */
    constructor(container, box) {
       this.container = container;
       this.box = box;
@@ -60,6 +64,12 @@ export class Stage {
       window.addEventListener('resize', () => this.resize());
    }
 
+   /**
+    * Toon material with the shared three-step gradient.
+    * @param {number} color sRGB hex.
+    * @param {object} [opts] Further THREE.MeshToonMaterial parameters.
+    * @returns {THREE.MeshToonMaterial}
+    */
    toon(color, opts = {}) {
       return new THREE.MeshToonMaterial({ color, gradientMap: this.gradient, ...opts });
    }
@@ -152,6 +162,7 @@ export class Stage {
       this.compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
    }
 
+   /** Adapts renderer, render targets and camera to the container size; called on window resize. */
    resize() {
       const w = this.container.clientWidth, h = this.container.clientHeight;
       this.renderer.setSize(w, h);
@@ -259,6 +270,12 @@ export class Stage {
       requestAnimationFrame(step);
    }
 
+   /**
+    * Zooms by a factor, keeping the ground point under the given screen position in place.
+    * @param {number} factor Below 1 zooms in, above 1 zooms out.
+    * @param {number} [clientX] Screen position to zoom at; without it the zoom centres on the view.
+    * @param {number} [clientY]
+    */
    zoomAt(factor, clientX, clientY) {
       const before = clientX != null ? this.groundAt(clientX, clientY) : null;
       this.view.height = THREE.MathUtils.clamp(this.view.height * factor, 120, 6000);
@@ -392,6 +409,7 @@ export class Stage {
 
    // ------------------------------------------------------------------ render
 
+   /** Renders one frame: normals and depth for the ink edges, then colour, then the composite with outlines. */
    render() {
       const r = this.renderer;
       // 1) normals + depth (no shadows needed)

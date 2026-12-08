@@ -23,6 +23,11 @@ const HEADLIGHT = 0xfff4dc;
 
 /** Live aircraft layer: creates models, dead-reckons between polls, labels and picking. */
 export class Traffic {
+   /**
+    * @param {import('./scene.js').Stage} stage Stage the aircraft are added to.
+    * @param {number[]} box Model extent [minX, minY, maxX, maxY]; aircraft far outside it are hidden.
+    * @param {HTMLElement} labelLayer Element that holds the callsign labels.
+    */
    constructor(stage, box, labelLayer) {
       this.stage = stage;
       this.box = box;
@@ -293,11 +298,16 @@ export class Traffic {
       return best;
    }
 
+   /**
+    * Selects an aircraft (or clears the selection) and notifies onSelect with its data.
+    * @param {string|null} hex ICAO address, or null to clear.
+    */
    select(hex) {
       this.selected = hex;
       this.onSelect?.(hex ? this.planes.get(hex)?.data ?? null : null);
    }
 
+   /** @returns {object|undefined} The tracked aircraft with model and latest data, if any. */
    get(hex) { return this.planes.get(hex); }
 }
 

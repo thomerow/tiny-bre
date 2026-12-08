@@ -6,14 +6,6 @@
 import * as THREE from 'three';
 import { LIGHT_LAYER } from './lights.js';
 
-// Street lights at night. OSM has hardly any single lamps here, but most ways carry lit=yes, so
-// lamps are placed along lit ways (residential streets without the tag count as lit) at typical
-// spacings. Three layers, each can be switched on or off (?lamps=pole,glow,pool):
-//   pole  – low-poly mast with arm and luminaire (only close up)
-//   glow  – glowing point at the luminaire, a soft halo that stays visible from far away
-//   pool  – a pool of light on the ground
-// Colour: ?lampColor=led (warm white, 3000 K) | sodium (orange) | mixed.
-
 const KINDS = {
    // kind: spacing (m), mast height (m), arm length (m), pool radius (m), style
    motorway:    { spacing: 45, height: 10, arm: 2.2, pool: 16, style: 'road' },
@@ -33,9 +25,26 @@ const KINDS = {
 const ASSUME_LIT = new Set(['residential', 'living_street']);
 const MIN_GAP = 14; // lamps closer than this to another one are left out (junctions, parallel ways)
 
+/** Lamp colours as sRGB hex: warm white LED (3000 K) and orange sodium vapour. */
 export const LAMP_COLORS = { led: 0xffd9a0, sodium: 0xff9a3c };
 
+/**
+ * Street lights at night. OSM has hardly any single lamps here, but most ways carry lit=yes, so
+ * lamps are placed along lit ways (residential streets without the tag count as lit) at typical
+ * spacings. Three layers, each can be switched on or off (?lamps=pole,glow,pool):
+ *   pole  – low-poly mast with arm and luminaire (only close up)
+ *   glow  – glowing point at the luminaire, a soft halo that stays visible from far away
+ *   pool  – a pool of light on the ground
+ * Colour: ?lampColor=led (warm white, 3000 K) | sodium (orange) | mixed.
+ */
 export class StreetLights {
+   /**
+    * @param {import('./scene.js').Stage} stage Stage the lamps are added to.
+    * @param {object} airport The airport.json data (lines with their lit tags).
+    * @param {(x: number, y: number, kind: string) => number} surfaceAt Height of a line kind's surface at a local position, on bridge decks included.
+    * @param {object} [options] Layers and look: pole, glow, pool (booleans), color ('led', 'sodium' or
+    *   'mixed'), glowScale, and deckAt (bridge deck height lookup, so lamps on bridges stand on the deck).
+    */
    constructor(stage, airport, surfaceAt, options = {}) {
       this.stage = stage;
       this.opt = {
@@ -444,6 +453,13 @@ export function makeGlowMaterial() {
    });
 }
 
+/**
+ * White radial gradient texture for glows and light pools; the colour comes from the material.
+ * @param {Array<[number, number]>} stops [offset 0…1, alpha] pairs from the centre outwards.
+ * @returns {THREE.CanvasTexture}
+ * @example
+ * const pool = radialTexture([[0, 0.9], [0.5, 0.4], [1, 0]]);
+ */
 export function radialTexture(stops) {
    const c = document.createElement('canvas');
    c.width = c.height = 128;

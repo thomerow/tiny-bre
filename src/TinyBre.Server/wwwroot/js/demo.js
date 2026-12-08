@@ -7,6 +7,14 @@
 const RUNWAY_26_THRESHOLD = [1217, -26];   // local metres, east end of runway 08/26 (from OSM)
 const RUNWAY_HEADING_26 = 268;
 
+/**
+ * Creates the demo traffic.
+ * @param {object} airport The airport.json data; its stands take the parked demo aircraft.
+ * @returns {(snapshot: object) => object} Function that returns a copy of an /api/live snapshot with the demo aircraft added.
+ * @example
+ * const demo = createDemo(airport);
+ * snapshot = demo(snapshot);
+ */
 export function createDemo(airport) {
    const stands = standsFrom(airport);
    const parked = [

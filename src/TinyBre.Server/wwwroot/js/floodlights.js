@@ -9,10 +9,6 @@ import { GROUND_TOP } from './style.js';
 import { standsFrom } from './demo.js';
 import { makeGlowMaterial, radialTexture } from './streetlights.js';
 
-// Apron floodlight masts. OSM has none here, so each stand gets one at the edge of the apron in
-// front of the aircraft's nose (or at the nearest edge), shared between neighbouring stands; the
-// floodlights shine back over the parked aircraft.
-
 const EDGE_OUT = 4;      // m beyond the apron edge
 const MAST_H = 28;       // m
 const MERGE = 55;        // masts closer than this are merged
@@ -20,7 +16,16 @@ const POOL_R = 42;       // m, radius of the lit area
 const POOL_AHEAD = 30;   // m from the mast towards the aircraft
 const COLOR = 0xffe6c2;  // warm neutral white
 
+/**
+ * Apron floodlight masts. OSM has none here, so each stand gets one at the edge of the apron in
+ * front of the aircraft's nose (or at the nearest edge), shared between neighbouring stands; the
+ * floodlights shine back over the parked aircraft.
+ */
 export class ApronFloodlights {
+   /**
+    * @param {import('./scene.js').Stage} stage Stage the masts and light pools are added to.
+    * @param {object} airport The airport.json data (stands and apron areas).
+    */
    constructor(stage, airport) {
       this.stage = stage;
       this.masts = placeMasts(standsFrom(airport), airport.areas.filter((a) => a.k === 'apron'));

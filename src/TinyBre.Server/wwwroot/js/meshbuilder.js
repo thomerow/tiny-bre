@@ -5,7 +5,13 @@
 
 import * as THREE from 'three';
 
-// Local data coordinates are (x east, y north, h up). three.js uses y-up with -z = north.
+/**
+ * Converts local data coordinates (x east, y north, h up) into three.js coordinates, which are
+ * y-up with -z = north.
+ * @returns {number[]} [x, y, z] for three.js.
+ * @example
+ * mesh.position.set(...toThree(x, y, GROUND_TOP));
+ */
 export const toThree = (x, y, h = 0) => [x, h, -y];
 
 /**
@@ -14,6 +20,7 @@ export const toThree = (x, y, h = 0) => [x, h, -y];
  * the draw-call count tiny even with thousands of OSM features.
  */
 export class FlatBuilder {
+   /** Starts empty; add shapes with the methods below, then call build(). */
    constructor() {
       this.pos = [];
       this.col = [];
@@ -86,6 +93,15 @@ export class FlatBuilder {
       }
    }
 
+   /**
+    * Filled circle (a regular polygon) lying flat at height h.
+    * @param {number} x Centre east in local metres.
+    * @param {number} y Centre north in local metres.
+    * @param {number} r Radius in metres.
+    * @param {number} h Height of the surface.
+    * @param {number} hex Colour as sRGB hex.
+    * @param {number} [segments=10] Number of polygon sides.
+    */
    disc(x, y, r, h, hex, segments = 10) {
       const rgb = this._color(hex);
       for (let i = 0; i < segments; i++) {
@@ -101,6 +117,7 @@ export class FlatBuilder {
       this.line([x - ux * hl, y - uy * hl, x + ux * hl, y + uy * hl], width, h, hex, { caps: false, joins: false });
    }
 
+   /** @returns {THREE.BufferGeometry} All shapes added so far, with vertex colours and upward normals. */
    build() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -111,6 +128,11 @@ export class FlatBuilder {
    }
 }
 
+/**
+ * Converts a flat coordinate list into vectors.
+ * @param {number[]} flat [x0, y0, x1, y1, …]
+ * @returns {THREE.Vector2[]}
+ */
 export function toVec2(flat) {
    const out = [];
    for (let i = 0; i < flat.length; i += 2) out.push(new THREE.Vector2(flat[i], flat[i + 1]));
@@ -124,6 +146,13 @@ export function ringArea(flat) {
    return s / 2;
 }
 
+/**
+ * Even-odd point-in-polygon test; the result for points on the boundary is arbitrary.
+ * @param {number} x
+ * @param {number} y
+ * @param {number[]} flat Ring as [x0, y0, x1, y1, …], start point not repeated.
+ * @returns {boolean}
+ */
 export function pointInRing(x, y, flat) {
    let inside = false;
    for (let i = 0, j = flat.length - 2; i < flat.length; j = i, i += 2) {
