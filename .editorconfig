@@ -6,13 +6,23 @@ end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
-indent_size = 4
+indent_size = 3
 
-[*.{js,json,css,html,md,yml,yaml}]
+[*.{json,md,yml,yaml}]
 indent_size = 2
 
 [*.{csproj,slnx,props,targets,xml}]
 indent_size = 2
 
+[*.ps1]
+indent_size = 4
+
 [*.md]
 trim_trailing_whitespace = false
+
+[*.cs]
+# Opening braces on the same line ("Egyptian braces"), also for types and members
+csharp_new_line_before_open_brace = none
+csharp_new_line_before_else = false
+csharp_new_line_before_catch = false
+csharp_new_line_before_finally = false

@@ -9,54 +9,44 @@ namespace TinyBre.Server.Live;
 /// VRS standing data. Only used as a hint when matching aircraft to the flight board.
 /// Lookups run in the background; results are cached for hours.
 /// </summary>
-public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> log) : BackgroundService
-{
-    static readonly TimeSpan HitTtl = TimeSpan.FromHours(6);
-    static readonly TimeSpan MissTtl = TimeSpan.FromHours(1);
+public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> log) : BackgroundService {
+   static readonly TimeSpan HitTtl = TimeSpan.FromHours(6);
+   static readonly TimeSpan MissTtl = TimeSpan.FromHours(1);
 
-    readonly ConcurrentDictionary<string, (RouteInfo? Route, DateTimeOffset At)> _cache = new();
-    readonly ConcurrentDictionary<string, byte> _pending = new();
-    readonly Channel<string> _queue = Channel.CreateUnbounded<string>();
+   readonly ConcurrentDictionary<string, (RouteInfo? Route, DateTimeOffset At)> _cache = new();
+   readonly ConcurrentDictionary<string, byte> _pending = new();
+   readonly Channel<string> _queue = Channel.CreateUnbounded<string>();
 
-    public RouteInfo? Get(string? callsign)
-    {
-        if (callsign is null || Airlines.SplitCallsign(callsign) is null) return null;
-        if (_cache.TryGetValue(callsign, out var hit))
-        {
-            var ttl = hit.Route is null ? MissTtl : HitTtl;
-            if (DateTimeOffset.UtcNow - hit.At < ttl) return hit.Route;
-        }
-        if (_pending.TryAdd(callsign, 0)) _queue.Writer.TryWrite(callsign);
-        return hit.Route;
-    }
+   public RouteInfo? Get(string? callsign) {
+      if (callsign is null || Airlines.SplitCallsign(callsign) is null) return null;
+      if (_cache.TryGetValue(callsign, out var hit)) {
+         var ttl = hit.Route is null ? MissTtl : HitTtl;
+         if (DateTimeOffset.UtcNow - hit.At < ttl) return hit.Route;
+      }
+      if (_pending.TryAdd(callsign, 0)) _queue.Writer.TryWrite(callsign);
+      return hit.Route;
+   }
 
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        var client = http.CreateClient("upstream");
-        await foreach (var callsign in _queue.Reader.ReadAllAsync(ct))
-        {
-            RouteInfo? route = null;
-            try
-            {
-                var url = $"https://vrs-standing-data.adsb.lol/routes/{callsign[..2]}/{callsign}.json";
-                using var resp = await client.GetAsync(url, ct);
-                if (resp.IsSuccessStatusCode)
-                {
-                    using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-                    var codes = doc.RootElement.TryGetProperty("_airport_codes_iata", out var c) ? c.GetString() : null;
-                    if (codes is not null)
-                    {
-                        var parts = codes.Split('-');
-                        route = new RouteInfo(parts.FirstOrDefault(), parts.LastOrDefault(), codes);
-                    }
-                }
+   protected override async Task ExecuteAsync(CancellationToken ct) {
+      var client = http.CreateClient("upstream");
+      await foreach (var callsign in _queue.Reader.ReadAllAsync(ct)) {
+         RouteInfo? route = null;
+         try {
+            var url = $"https://vrs-standing-data.adsb.lol/routes/{callsign[..2]}/{callsign}.json";
+            using var resp = await client.GetAsync(url, ct);
+            if (resp.IsSuccessStatusCode) {
+               using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+               var codes = doc.RootElement.TryGetProperty("_airport_codes_iata", out var c) ? c.GetString() : null;
+               if (codes is not null) {
+                  var parts = codes.Split('-');
+                  route = new RouteInfo(parts.FirstOrDefault(), parts.LastOrDefault(), codes);
+               }
             }
-            catch (Exception ex) when (!ct.IsCancellationRequested)
-            {
-                log.LogDebug(ex, "Route for {Callsign} unavailable", callsign);
-            }
-            _cache[callsign] = (route, DateTimeOffset.UtcNow);
-            _pending.TryRemove(callsign, out _);
-        }
-    }
+         } catch (Exception ex) when (!ct.IsCancellationRequested) {
+            log.LogDebug(ex, "Route for {Callsign} unavailable", callsign);
+         }
+         _cache[callsign] = (route, DateTimeOffset.UtcNow);
+         _pending.TryRemove(callsign, out _);
+      }
+   }
 }
