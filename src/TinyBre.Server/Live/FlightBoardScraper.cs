@@ -94,31 +94,29 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
    }
 
    static FlightInfo? ParseRow(IElement row, string kind, string? date) {
-      {
-         var number = Text(row, ".flight-info_number");
-         if (string.IsNullOrEmpty(number)) return null;
+      var number = Text(row, ".flight-info_number");
+      if (string.IsNullOrEmpty(number)) return null;
 
-         string? iata = null;
-         var href = row.QuerySelector(".flight-info_booking a")?.GetAttribute("href");
-         if (href is not null) {
-            var q = HttpUtility.ParseQueryString(new Uri(new Uri("https://x"), HttpUtility.HtmlDecode(href)).Query);
-            iata = q["tx_booking_result[destination]"];
-         }
-
-         return new FlightInfo(
-            Kind: kind,
-            Flight: number,
-            Airline: row.QuerySelector(".flight-info_airline [data-adtitle]")?.GetAttribute("data-adtitle") ?? Text(row, ".flight-info_airline"),
-            Airport: Text(row, kind == "dep" ? ".flight-info_destination" : ".flight-info_origin"),
-            AirportIata: iata,
-            Sched: Text(row, kind == "dep" ? ".flight-info_departure" : ".flight-info_arrival"),
-            Est: Text(row, ".flight-info_expected"),
-            Status: Text(row, ".flight-info_status") ?? row.QuerySelector(".flight-info_icon img")?.GetAttribute("alt"),
-            Terminal: Text(row, ".flight-info_terminal"),
-            Counter: Text(row, ".flight-info_counter"),
-            Gate: Text(row, ".flight-info_gate"),
-            Date: date);
+      string? iata = null;
+      var href = row.QuerySelector(".flight-info_booking a")?.GetAttribute("href");
+      if (href is not null) {
+         var q = HttpUtility.ParseQueryString(new Uri(new Uri("https://x"), HttpUtility.HtmlDecode(href)).Query);
+         iata = q["tx_booking_result[destination]"];
       }
+
+      return new FlightInfo(
+         Kind: kind,
+         Flight: number,
+         Airline: row.QuerySelector(".flight-info_airline [data-adtitle]")?.GetAttribute("data-adtitle") ?? Text(row, ".flight-info_airline"),
+         Airport: Text(row, kind == "dep" ? ".flight-info_destination" : ".flight-info_origin"),
+         AirportIata: iata,
+         Sched: Text(row, kind == "dep" ? ".flight-info_departure" : ".flight-info_arrival"),
+         Est: Text(row, ".flight-info_expected"),
+         Status: Text(row, ".flight-info_status") ?? row.QuerySelector(".flight-info_icon img")?.GetAttribute("alt"),
+         Terminal: Text(row, ".flight-info_terminal"),
+         Counter: Text(row, ".flight-info_counter"),
+         Gate: Text(row, ".flight-info_gate"),
+         Date: date);
    }
 
    /// <summary>Cell text without the mobile-only headings ("Gate&nbsp;"), whitespace collapsed.</summary>
