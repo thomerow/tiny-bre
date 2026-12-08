@@ -1,6 +1,9 @@
 # Normalize line endings; keep binaries untouched
 * text=auto eol=lf
-*.{cmd,bat,ps1} text eol=crlf
+# Windows scripts (gitattributes patterns have no brace expansion)
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
 *.png binary
 *.jpg binary
 *.webp binary
