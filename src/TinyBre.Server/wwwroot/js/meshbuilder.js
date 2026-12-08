@@ -5,14 +5,8 @@
 
 import * as THREE from 'three';
 
-/**
- * Converts local data coordinates (x east, y north, h up) into three.js coordinates, which are
- * y-up with -z = north.
- * @returns {number[]} [x, y, z] for three.js.
- * @example
- * mesh.position.set(...toThree(x, y, GROUND_TOP));
- */
-export const toThree = (x, y, h = 0) => [x, h, -y];
+// Local data coordinates are (x east, y north, h up). three.js uses y-up with -z = north, so a
+// local point (x, y, h) is placed at (x, h, -y) throughout the frontend.
 
 /**
  * Accumulates flat, vertex-coloured triangles (polygons and thick lines) and turns
