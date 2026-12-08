@@ -1,3 +1,8 @@
+// Building meshes: the LoD2 mesh from the prep tool and extruded OSM footprints outside Bremen.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { BUILDING_COLORS } from './style.js';
 import { ringArea } from './meshbuilder.js';

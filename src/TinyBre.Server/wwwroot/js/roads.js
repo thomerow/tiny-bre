@@ -1,3 +1,8 @@
+// Road marking layout and polyline helpers shared by the ground roads and the bridge decks.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import { LINE_STYLE, MARKING_DASH } from './style.js';
 
 // Road marking layout (German style) and small polyline helpers shared by the flat ground

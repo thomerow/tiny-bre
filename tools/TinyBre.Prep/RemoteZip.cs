@@ -1,3 +1,8 @@
+// Reads single entries from a large remote ZIP archive via HTTP range requests.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Text;

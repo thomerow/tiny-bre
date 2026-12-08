@@ -1,3 +1,8 @@
+// Model extent and conversions from geographic and UTM coordinates into the local frame.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using TinyBre.Server.Geo;
 
 namespace TinyBre.Prep;

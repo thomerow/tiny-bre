@@ -1,3 +1,9 @@
+// Command line entry point of the data preparation tool: runs the OSM and LoD2 steps and writes
+// wwwroot/data.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using TinyBre.Prep;
 
 var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };

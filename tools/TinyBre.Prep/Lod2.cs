@@ -1,3 +1,9 @@
+// Converts the Bremen LoD2 CityGML buildings in the model area into a compact indexed mesh
+// (buildings.bin/.json).
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Text;
 using System.Xml;
 

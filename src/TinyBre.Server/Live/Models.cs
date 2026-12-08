@@ -1,3 +1,8 @@
+// Data transfer records of the live API: aircraft, flights, weather and the merged snapshot.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Server.Live;
 
 public record FlightInfo(

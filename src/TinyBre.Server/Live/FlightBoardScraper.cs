@@ -1,3 +1,8 @@
+// Background service that scrapes today's departures and arrivals from bremen-airport.com.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Text.RegularExpressions;
 using System.Web;
 using AngleSharp.Dom;

@@ -1,4 +1,7 @@
 // Comic palette. All colours are sRGB hex; three.js converts them to linear on use.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
 
 export const INK = 0x2b2233;          // outline / ink colour
 export const BACKGROUND = 0xf4efe4;   // paper behind the diorama

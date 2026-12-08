@@ -1,3 +1,8 @@
+// Lookup tables from ICAO callsign prefixes to airline IATA codes and livery keys.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Server.Live;
 
 /// <summary>

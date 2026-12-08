@@ -1,3 +1,8 @@
+// Background service that fetches the tram trips in the model area from Transitous.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Globalization;
 using System.Text.Json;
 using TinyBre.Server.Geo;

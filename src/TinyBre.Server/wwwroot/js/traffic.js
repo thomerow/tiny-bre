@@ -1,3 +1,8 @@
+// The live aircraft layer: models, dead reckoning, lights, labels and picking.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { buildAircraft, liveryFor, specFor } from './aircraft-models.js';
 import { GROUND_TOP } from './style.js';

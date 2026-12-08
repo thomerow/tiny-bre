@@ -1,3 +1,8 @@
+// Street lights along lit OSM ways: masts, glowing luminaires and pools of light.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { LIGHT_LAYER } from './lights.js';
 

@@ -1,3 +1,9 @@
+// Merges the live sources into the /api/live snapshot: matches aircraft to flights and infers the
+// runway in use.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Server.Live;
 
 /// <summary>

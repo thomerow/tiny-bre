@@ -1,3 +1,8 @@
+// Comic compass rose overlay that follows the camera and turns the map back to north.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import { getLocale, t } from './i18n.js';
 
 // A floating comic compass rose in the top-right corner. It is plain SVG laid out in CSS 3D:

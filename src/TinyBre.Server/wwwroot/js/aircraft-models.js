@@ -1,3 +1,8 @@
+// Procedural low-poly aircraft models by ICAO type, with airline liveries.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 
 // Approximate dimensions (metres) per ICAO type designator. Unknown types fall back by ADS-B category.

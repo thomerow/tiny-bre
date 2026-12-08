@@ -1,3 +1,8 @@
+// Renderer, camera, map controls and the ink outline pass.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { BACKGROUND, INK } from './style.js';
 import { LIGHT_LAYER } from './lights.js';

@@ -1,3 +1,8 @@
+// Lit windows at dusk and at night, projected onto the building walls by the material.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 
 // Lit windows for the buildings at dusk and at night, without extra geometry: the building

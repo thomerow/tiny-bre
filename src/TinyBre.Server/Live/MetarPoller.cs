@@ -1,3 +1,8 @@
+// Background service that fetches and decodes the EDDW METAR from aviationweather.gov.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Text.Json;
 
 namespace TinyBre.Server.Live;

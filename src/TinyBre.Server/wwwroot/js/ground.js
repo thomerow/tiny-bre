@@ -1,3 +1,8 @@
+// The static ground of the diorama: areas, roads, markings, trees and the diorama base.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { FlatBuilder, pointInRing, ringArea } from './meshbuilder.js';
 import { planBridges, buildBridges } from './bridges.js';

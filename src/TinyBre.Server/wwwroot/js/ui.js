@@ -1,3 +1,8 @@
+// Side panel with flight board, weather and credits, and the detail card for aircraft and trams.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import { LOCALES, boardStatus, fmt, getLocale, setLocale, t } from './i18n.js';
 
 const DRAWER_KEY = 'tinybre.panel';

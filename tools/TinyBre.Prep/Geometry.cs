@@ -1,3 +1,9 @@
+// 2D geometry helpers: bounding boxes, ring area and orientation, point-in-polygon, clipping and
+// triangulation.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Prep;
 
 public readonly record struct P2(double X, double Y);

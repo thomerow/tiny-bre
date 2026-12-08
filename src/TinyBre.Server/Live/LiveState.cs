@@ -1,3 +1,8 @@
+// Thread-safe store for the latest data of every live source.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Server.Live;
 
 /// <summary>

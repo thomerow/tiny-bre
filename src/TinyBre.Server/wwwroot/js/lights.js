@@ -1,3 +1,8 @@
+// Airfield lighting from OSM and the aircraft lights, plus the shared light material and layer.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { GROUND_TOP } from './style.js';
 

@@ -1,4 +1,7 @@
 // UI strings for de-DE and en-US. Language follows the browser unless the user picks one.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
 
 const STRINGS = {
    'en-US': {

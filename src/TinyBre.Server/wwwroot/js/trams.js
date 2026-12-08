@@ -1,3 +1,8 @@
+// Trams from the Transitous trips, matched onto the OSM tracks and driven along them.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { t } from './i18n.js';
 import { LIGHT_LAYER } from './lights.js';

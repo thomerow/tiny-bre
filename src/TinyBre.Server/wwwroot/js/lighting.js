@@ -1,17 +1,24 @@
 // Simulated switching of the airfield lighting (there is no public source for the real state).
 //
-// - Lit when it is dark or visibility is poor, during operating hours.
-// - Quiet hours: Bremen has night flight restrictions (scheduled traffic roughly 06:00–23:00) and
-//   is closed Sat 23:30–Sun 06:00 and Sun 23:30–Mon 06:00. In the quiet hours the lights are
-//   only switched on for traffic: an aircraft approaching, departing or taxiing, or a flight on
-//   the board within the next half hour, and stay on for a while afterwards.
-// - Brightness stage: full in poor visibility and twilight, dimmed in a clear dark night.
-// - The sequenced flashers ("rabbit") only run in poor visibility.
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
 
 const QUIET_FROM = 23 * 60 + 30, QUIET_TO = 5 * 60 + 30; // local minutes of day
 const HOLD_MS = 10 * 60000;          // stay on after the last traffic
 const NEAR_M = 25000, LOW_FT = 6000; // airborne traffic that needs the runway soon
 
+/**
+ * Decides when the airfield lighting is on, how bright it is and whether the sequenced flashers
+ * run:
+ *
+ * - Lit when it is dark or visibility is poor, during operating hours.
+ * - Quiet hours: Bremen has night flight restrictions (scheduled traffic roughly 06:00–23:00) and
+ *   is closed Sat 23:30–Sun 06:00 and Sun 23:30–Mon 06:00. In the quiet hours the lights are
+ *   only switched on for traffic: an aircraft approaching, departing or taxiing, or a flight on
+ *   the board within the next half hour, and stay on for a while afterwards.
+ * - Brightness stage: full in poor visibility and twilight, dimmed in a clear dark night.
+ * - The sequenced flashers ("rabbit") only run in poor visibility.
+ */
 export class LightingSchedule {
    constructor() {
       this.lastTraffic = -Infinity;

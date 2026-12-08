@@ -1,3 +1,9 @@
+// Local flat coordinate system in metres around Bremen airport, shared by the server and the prep
+// tool.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Server.Geo;
 
 /// <summary>

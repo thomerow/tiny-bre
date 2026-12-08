@@ -1,3 +1,8 @@
+// Apron floodlight masts and their pools of light at night.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { LIGHT_LAYER } from './lights.js';
 import { GROUND_TOP } from './style.js';

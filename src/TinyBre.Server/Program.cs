@@ -1,3 +1,9 @@
+// Server entry point: configuration, HTTP clients, the background pollers and the /api/live and
+// /api/trams endpoints.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using TinyBre.Server.Live;
 
 var builder = WebApplication.CreateBuilder(args);

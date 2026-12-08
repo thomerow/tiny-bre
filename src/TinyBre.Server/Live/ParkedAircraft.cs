@@ -1,3 +1,9 @@
+// Keeps aircraft that switched off their transponder on a stand visible, persisted across
+// restarts.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Text.Json;
 
 namespace TinyBre.Server.Live;

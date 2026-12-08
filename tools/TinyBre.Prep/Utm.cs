@@ -1,3 +1,8 @@
+// Conversion between ETRS89/UTM zone 32N and geographic coordinates.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Prep;
 
 /// <summary>ETRS89/UTM zone 32N (EPSG:25832) ↔ geographic coordinates (GRS80 ≈ WGS84).</summary>

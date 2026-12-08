@@ -1,3 +1,8 @@
+# Builds a ready-to-deploy copy of Tiny BRE into one folder.
+#
+# Copyright (c) 2026 Thorsten Kummerow
+# Author: Thorsten Kummerow
+
 <#
 .SYNOPSIS
     Builds a ready-to-deploy copy of Tiny BRE: generates the geodata, then publishes the server

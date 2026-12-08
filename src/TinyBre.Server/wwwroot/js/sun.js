@@ -1,4 +1,7 @@
 // Low-precision solar position (NOAA approximation), good to a fraction of a degree.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
 
 const RAD = Math.PI / 180;
 

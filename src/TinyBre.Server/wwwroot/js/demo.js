@@ -1,5 +1,8 @@
 // Demo traffic for development (?demo=1): synthetic aircraft mixed into the live feed so
 // models and motion can be checked when Bremen is quiet. Never enabled by default.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
 
 const RUNWAY_26_THRESHOLD = [1217, -26];   // local metres, east end of runway 08/26 (from OSM)
 const RUNWAY_HEADING_26 = 268;

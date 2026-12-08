@@ -1,3 +1,9 @@
+// Background service that polls live ADS-B positions around EDDW from adsb.fi, with adsb.lol as
+// fallback.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Text.Json;
 using TinyBre.Server.Geo;
 

@@ -1,3 +1,10 @@
+/*
+ * Styles of the overlay UI: loading screen, side panel, detail card, labels and compass.
+ *
+ * Copyright (c) 2026 Thorsten Kummerow
+ * Author: Thorsten Kummerow
+ */
+
 :root {
    --ink: #2b2233;
    --paper: #fffdf7;

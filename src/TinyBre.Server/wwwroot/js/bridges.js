@@ -1,3 +1,8 @@
+// Bridges as 3D decks with ramps, parapets and piers.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { LINE_STYLE, ROAD_MARKING, MARKING_LINE_W } from './style.js';
 import { markingsFor, miterNormal, pointKey } from './roads.js';

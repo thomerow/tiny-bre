@@ -1,3 +1,9 @@
+// Fetches the OpenStreetMap features via Overpass, classifies and clips them and writes
+// airport.json.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;

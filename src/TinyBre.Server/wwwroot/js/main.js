@@ -1,3 +1,8 @@
+// Frontend entry point: loads the data, builds the scene and runs the polling and render loops.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 import { Stage } from './scene.js';
 import { buildGround } from './ground.js';

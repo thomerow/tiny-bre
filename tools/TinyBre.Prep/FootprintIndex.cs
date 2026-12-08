@@ -1,3 +1,8 @@
+// Grid index over building footprints for fast point-in-footprint tests.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 namespace TinyBre.Prep;
 
 /// <summary>Coarse grid index over building footprints for fast point-in-footprint tests.</summary>

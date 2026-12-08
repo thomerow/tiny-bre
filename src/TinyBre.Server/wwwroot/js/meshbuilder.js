@@ -1,3 +1,8 @@
+// Mesh building helpers: coordinate conversion, merged flat geometry and polygon utilities.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 import * as THREE from 'three';
 
 // Local data coordinates are (x east, y north, h up). three.js uses y-up with -z = north.

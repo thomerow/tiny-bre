@@ -1,3 +1,9 @@
+// Background lookup of a callsign's standard route from adsb.lol's VRS standing data, with a
+// cache.
+//
+// Copyright (c) 2026 Thorsten Kummerow
+// Author: Thorsten Kummerow
+
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
