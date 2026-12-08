@@ -10,6 +10,8 @@ rest.
 
 ## Features
 
+What the miniature shows and how it behaves:
+
 - **Diorama:** oblique 3D view rendered with three.js; flat-colour ground from OpenStreetMap,
   LoD2 buildings with toon shading, screen-space ink outlines, trees, bridges and road markings.
 - **Aircraft:** live ADS-B positions (adsb.fi, fallback adsb.lol), procedural low-poly models by
@@ -40,9 +42,17 @@ rest.
 - **UI:** localized in German and English (picked from the browser, fallback English), works on
   desktop and touch devices.
 
-## Running locally
+## Prerequisites
 
-Requirements: [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Building and running Tiny BRE needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+The data preparation additionally needs internet access, since it downloads OpenStreetMap data
+and the LoD2 building tiles; the server needs it to reach the live sources.
+
+## Build
+
+The frontend has no build step, but the static geodata it shows (ground, roads, buildings) is
+not in the repository and has to be generated once before the first start. After that the
+server can be started directly from the source tree.
 
 ```sh
 # 1. Build the static geodata once (downloads cached under tools/cache, output in wwwroot/data)
@@ -63,7 +73,8 @@ files are not in the repository; run step 1 again to refresh them.
 
 ## Configuration
 
-`src/TinyBre.Server/appsettings.json`:
+The server has a single setting of its own. It matters as soon as an instance runs anywhere but
+on your own machine for testing. It lives in `src/TinyBre.Server/appsettings.json`:
 
 ```json
 "TinyBre": {
@@ -77,6 +88,27 @@ files are not in the repository; run step 1 again to refresh them.
 
 Like every ASP.NET Core setting it can also be set through the environment, e.g.
 `TinyBre__Contact=mailto:me@example.org`, which keeps it out of the file.
+
+## Usage
+
+Open the page in a browser; everything updates on its own. The map is moved like an online map.
+
+Controls: drag to pan, wheel/pinch to zoom, right-drag (or Shift/Ctrl-drag) to rotate and tilt,
+`R` turns the map north up and looks straight down; clicking the compass rose turns it north.
+Touch: two fingers rotate, zoom and pan around the point between them; two fingers side by side
+swiped up/down tilt the view. Click an aircraft or a tram for details, click a tracked flight on
+the board to jump to it.
+
+Preview and development switches (query string, can be combined):
+
+| Parameter                       | Effect |
+|---------------------------------|--------|
+| `?demo=1`                       | Mixes synthetic aircraft into the live feed (parked, approach, Beluga, helicopter) |
+| `?sun=-15`                      | Forces the sun elevation in degrees, e.g. to preview the night lighting |
+| `?clock=22:30`                  | Local time used for the lit windows (e.g. `?sun=-15&clock=22:30`) |
+| `?lamps=pole,glow,pool`         | Street light layers to show (masts, glowing luminaires, pools of light) |
+| `?lampColor=led\|sodium\|mixed` | Street light colour: warm white LED (default), orange sodium vapour, or both |
+| `?lampGlow=strong`              | Larger, bloom-like glow around the street lights |
 
 ## Deployment
 
@@ -134,26 +166,25 @@ ASPNETCORE_URLS=http://127.0.0.1:5024 TinyBre__Contact=https://example.org dotne
   WantedBy=multi-user.target
   ```
 
-## Usage
+## Troubleshooting
 
-Controls: drag to pan, wheel/pinch to zoom, right-drag (or Shift/Ctrl-drag) to rotate and tilt,
-`R` turns the map north up and looks straight down; clicking the compass rose turns it north.
-Touch: two fingers rotate, zoom and pan around the point between them; two fingers side by side
-swiped up/down tilt the view. Click an aircraft or a tram for details, click a tracked flight on
-the board to jump to it.
+Common problems, what they look like and what to do about them.
 
-Preview and development switches (query string, can be combined):
-
-| Parameter                       | Effect |
-|---------------------------------|--------|
-| `?demo=1`                       | Mixes synthetic aircraft into the live feed (parked, approach, Beluga, helicopter) |
-| `?sun=-15`                      | Forces the sun elevation in degrees, e.g. to preview the night lighting |
-| `?clock=22:30`                  | Local time used for the lit windows (e.g. `?sun=-15&clock=22:30`) |
-| `?lamps=pole,glow,pool`         | Street light layers to show (masts, glowing luminaires, pools of light) |
-| `?lampColor=led\|sodium\|mixed` | Street light colour: warm white LED (default), orange sodium vapour, or both |
-| `?lampGlow=strong`              | Larger, bloom-like glow around the street lights |
+| Symptom | Cause and fix |
+|---------|---------------|
+| The page shows an error text (typically a JSON parse error) instead of the map. | The geodata in `wwwroot/data` is missing, so `data/airport.json` returns 404. Run the data preparation (see "Build"). |
+| The prep tool fails while "Querying Overpass". | The public Overpass server is busy or rate-limits. Try again later; once a download succeeded it is cached in `tools/cache` and only queried again with `refresh`. |
+| Warning at start-up: `TinyBre:Contact is not set`. | No contact configured. Set `TinyBre:Contact` (see "Configuration"). |
+| Other devices in the LAN cannot reach the server. | Only the `lan` profile listens on all interfaces (`0.0.0.0:5024`). On Windows, allow the firewall prompt for private networks. |
+| The panel says "offline". | The browser has not received a snapshot from the server for 30 s: the server is down or unreachable. |
+| The panel says "data delayed". | The ADS-B data is older than 20 s. The server falls back from adsb.fi to adsb.lol on its own (log: `ADS-B: falling back to adsb.lol`); if both fail, aircraft stand still until data comes back. |
+| "Flight board currently unavailable". | bremen-airport.com could not be fetched (log: `Flight board could not be loaded`) or its HTML changed (log: `Flight board: no flights parsed – HTML structure changed?`). The last good board is kept; aircraft, weather and trams are not affected. |
+| Parked aircraft are gone after a restart. | The process cannot write `App_Data/parked.json` (log: `Could not write …`). Give it write access to `App_Data/` next to the application. |
 
 ## Architecture
+
+The repository holds two .NET projects: the server with the frontend it serves, and the one-off
+data preparation tool. Source files start with a short description of their content.
 
 ```
 src/TinyBre.Server/          ASP.NET Core minimal API + static frontend
