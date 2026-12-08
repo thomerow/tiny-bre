@@ -16,6 +16,10 @@ public static class Utm {
    static readonly double E2 = F * (2 - F);
    static readonly double Ep2 = E2 / (1 - E2);
 
+   /// <summary>Converts UTM zone 32N coordinates into geographic coordinates.</summary>
+   /// <param name="easting">Easting in metres, including the false easting of 500 000 m.</param>
+   /// <param name="northing">Northing in metres.</param>
+   /// <returns>Latitude and longitude in degrees.</returns>
    public static (double Lat, double Lon) ToWgs84(double easting, double northing) {
       var x = easting - FalseEasting;
       var y = northing;
@@ -45,6 +49,10 @@ public static class Utm {
       return (lat * 180 / Math.PI, lon * 180 / Math.PI);
    }
 
+   /// <summary>Converts geographic coordinates into UTM zone 32N; the inverse of <see cref="ToWgs84"/>.</summary>
+   /// <param name="latDeg">Latitude in degrees.</param>
+   /// <param name="lonDeg">Longitude in degrees.</param>
+   /// <returns>Easting and northing in metres.</returns>
    public static (double E, double N) FromWgs84(double latDeg, double lonDeg) {
       var lat = latDeg * Math.PI / 180; var lon = lonDeg * Math.PI / 180;
       var n = A / Math.Sqrt(1 - E2 * Math.Sin(lat) * Math.Sin(lat));

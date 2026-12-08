@@ -15,6 +15,7 @@ public sealed class MetarPoller(IHttpClientFactory http, LiveState state, ILogge
    const string Url = "https://aviationweather.gov/api/data/metar?ids=EDDW&format=json";
    static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
+   /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
       using var timer = new PeriodicTimer(Interval);

@@ -29,6 +29,7 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
    // Model extent (local metres, see data/airport.json) plus a margin for trams about to enter
    const double MinX = -2600 - 400, MinY = -1800 - 400, MaxX = 2800 + 400, MaxY = 1700 + 400;
 
+   /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("transitous");
       var (minLat, minLon) = LocalProjection.ToWgs84(MinX, MinY);

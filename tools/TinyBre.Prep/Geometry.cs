@@ -6,11 +6,22 @@
 
 namespace TinyBre.Prep;
 
+/// <summary>A 2D point in local metres.</summary>
+/// <param name="X">Metres east of the origin.</param>
+/// <param name="Y">Metres north of the origin.</param>
 public readonly record struct P2(double X, double Y);
 
+/// <summary>2D geometry helpers for the data preparation.</summary>
 public static class Geometry {
+   /// <summary>An axis-aligned box in local metres.</summary>
+   /// <param name="MinX">West edge.</param>
+   /// <param name="MinY">South edge.</param>
+   /// <param name="MaxX">East edge.</param>
+   /// <param name="MaxY">North edge.</param>
    public record Box(double MinX, double MinY, double MaxX, double MaxY) {
+      /// <summary>Whether the point lies inside the box or on its edge.</summary>
       public bool Contains(P2 p) => p.X >= MinX && p.X <= MaxX && p.Y >= MinY && p.Y <= MaxY;
+      /// <summary>Whether the bounding box of the points overlaps this box.</summary>
       public bool Intersects(IEnumerable<P2> pts) {
          double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
          foreach (var p in pts) { x0 = Math.Min(x0, p.X); y0 = Math.Min(y0, p.Y); x1 = Math.Max(x1, p.X); y1 = Math.Max(y1, p.Y); }
@@ -82,6 +93,9 @@ public static class Geometry {
       return s / 2;
    }
 
+   /// <summary>Even-odd point-in-polygon test; the result for points on the boundary is arbitrary.</summary>
+   /// <param name="p">The point to test.</param>
+   /// <param name="ring">Polygon ring, start point not repeated.</param>
    public static bool PointInRing(P2 p, IReadOnlyList<P2> ring) {
       var inside = false;
       for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)

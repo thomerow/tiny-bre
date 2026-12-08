@@ -16,6 +16,10 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes, Parked
    readonly Lock _lock = new();
    (string Runway, DateTimeOffset At)? _trafficRunway;
 
+   /// <summary>
+   /// Builds the snapshot from the current state: corrects altitudes with the QNH, adds routes
+   /// and parked aircraft, matches aircraft to flight board entries and sets the runway in use.
+   /// </summary>
    public LiveSnapshot Build() {
       var (aircraft, board, weather, status) = state.Read();
       var nowUtc = DateTimeOffset.UtcNow;

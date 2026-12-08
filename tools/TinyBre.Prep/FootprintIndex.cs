@@ -10,6 +10,8 @@ public sealed class FootprintIndex {
    const double Cell = 50;
    readonly Dictionary<(int, int), List<List<P2>>> _grid = [];
 
+   /// <summary>Indexes the given footprints; rings with fewer than three points are skipped.</summary>
+   /// <param name="footprints">Footprint rings in local metres, start point not repeated.</param>
    public FootprintIndex(IEnumerable<List<P2>> footprints) {
       foreach (var f in footprints) {
          if (f.Count < 3) continue;
@@ -23,6 +25,7 @@ public sealed class FootprintIndex {
       }
    }
 
+   /// <summary>Whether the point lies inside any of the footprints.</summary>
    public bool Covers(P2 p) =>
       _grid.TryGetValue(((int)Math.Floor(p.X / Cell), (int)Math.Floor(p.Y / Cell)), out var list)
       && list.Any(f => Geometry.PointInRing(p, f));

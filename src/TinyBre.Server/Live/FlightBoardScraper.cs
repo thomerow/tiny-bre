@@ -34,6 +34,7 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
    const string Accept = "*/*";
    const string AcceptLanguage = "de-DE,de;q=0.9,en;q=0.8";
 
+   /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
       var contact = config["TinyBre:Contact"]?.Trim();
@@ -64,6 +65,9 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
       } while (await timer.WaitForNextTickAsync(ct));
    }
 
+   /// <summary>Parses the departures and arrivals tabs of the bremen-airport.com flight board page.</summary>
+   /// <param name="html">HTML of the flight board page.</param>
+   /// <returns>The board with <see cref="BoardSnapshot.FetchedAt"/> set to now; empty lists if the tabs are missing.</returns>
    public static BoardSnapshot Parse(string html) {
       var doc = new HtmlParser().ParseDocument(html);
       var dep = ParseTab(doc.GetElementById("departureTab"), "dep");
@@ -124,7 +128,7 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
          Date: date);
    }
 
-   /// <summary>Cell text without the mobile-only headings ("Gate&nbsp;"), whitespace collapsed.</summary>
+   /// <summary>Cell text without the mobile-only headings ("Gate&amp;nbsp;"), whitespace collapsed.</summary>
    static string? Text(IElement row, string selector) {
       var cell = row.QuerySelector(selector);
       if (cell is null) return null;

@@ -27,6 +27,7 @@ public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ParkedA
    int _preferred;
    DateTimeOffset _retryPrimaryAt;
 
+   /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
       using var timer = new PeriodicTimer(Interval);

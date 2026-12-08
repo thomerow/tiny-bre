@@ -15,10 +15,41 @@ namespace TinyBre.Prep;
 /// assembles multipolygons, clips them to the model extent and writes airport.json.
 /// </summary>
 public static class Osm {
+   /// <summary>A classified area, clipped to the model extent.</summary>
+   /// <param name="Kind">Ground class used for colour and layer in the frontend, e.g. <c>"apron"</c>.</param>
+   /// <param name="Rings">Outer and inner rings in local metres.</param>
+   /// <param name="Tags">The OSM tags.</param>
    public record AreaFeature(string Kind, List<List<P2>> Rings, Dictionary<string, string> Tags);
+
+   /// <summary>A classified line (road, runway, railway, waterway …), clipped to the model extent.</summary>
+   /// <param name="Kind">Line class used for style and width in the frontend, e.g. <c>"taxiway"</c>.</param>
+   /// <param name="Width">Width in metres, from the tags or a default per class.</param>
+   /// <param name="Pts">Polyline in local metres.</param>
+   /// <param name="Tags">The OSM tags.</param>
    public record LineFeature(string Kind, double Width, List<P2> Pts, Dictionary<string, string> Tags);
+
+   /// <summary>A classified point feature such as a stand, airfield light, tree or mast.</summary>
+   /// <param name="Kind">Point class, e.g. <c>"stand"</c> or <c>"navaid"</c>.</param>
+   /// <param name="P">Position in local metres.</param>
+   /// <param name="Tags">The OSM tags.</param>
    public record PointFeature(string Kind, P2 P, Dictionary<string, string> Tags);
+
+   /// <summary>An OSM building footprint, clipped to the model extent.</summary>
+   /// <param name="Ring">Footprint in local metres.</param>
+   /// <param name="Height">Height in metres from <c>height</c> or <c>building:levels</c>, else a default per building type.</param>
+   /// <param name="Kind">Value of the <c>building</c> tag.</param>
+   /// <param name="Tags">The OSM tags.</param>
    public record BuildingFeature(List<P2> Ring, double Height, string Kind, Dictionary<string, string> Tags);
+
+   /// <summary>
+   /// Downloads all relevant features of the model area from Overpass into
+   /// <c>overpass.json</c> in the cache directory, unless it is already there.
+   /// </summary>
+   /// <param name="http">Client with an identifying User-Agent.</param>
+   /// <param name="cache">Cache directory.</param>
+   /// <param name="refresh">Query Overpass again even if a cached download exists.</param>
+   /// <returns>Path of the downloaded JSON.</returns>
+   /// <exception cref="HttpRequestException">Overpass answered with an error status.</exception>
 
    public static async Task<string> FetchAsync(HttpClient http, string cache, bool refresh) {
       var path = Path.Combine(cache, "overpass.json");
@@ -53,6 +84,11 @@ public static class Osm {
       return path;
    }
 
+   /// <summary>
+   /// Reads an Overpass JSON download, classifies the elements into areas, lines, points and
+   /// buildings, assembles multipolygons and clips everything to the model extent.
+   /// </summary>
+   /// <param name="path">Path of the Overpass JSON.</param>
    public static (List<AreaFeature> Areas, List<LineFeature> Lines, List<PointFeature> Points, List<BuildingFeature> Buildings) Parse(string path) {
       var areas = new List<AreaFeature>();
       var lines = new List<LineFeature>();
@@ -320,6 +356,15 @@ public static class Osm {
 
    // ---------------- Output ----------------
 
+   /// <summary>
+   /// Writes <c>airport.json</c> for the frontend: coordinates rounded to 0.1 m and flattened,
+   /// only the tags the frontend uses.
+   /// </summary>
+   /// <param name="outDir">Output directory (<c>wwwroot/data</c>).</param>
+   /// <param name="areas">Areas to write.</param>
+   /// <param name="lines">Lines to write.</param>
+   /// <param name="points">Points to write.</param>
+   /// <param name="buildings">OSM buildings to write; only those not covered by LoD2.</param>
    public static void Write(string outDir, List<AreaFeature> areas, List<LineFeature> lines, List<PointFeature> points, List<BuildingFeature> buildings) {
       static double R(double v) => Math.Round(v, 1);
       static JsonArray Flat(IEnumerable<P2> pts) {

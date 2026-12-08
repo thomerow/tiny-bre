@@ -72,6 +72,9 @@ public static class Airlines {
    // No IATA code, but a dedicated livery
    static readonly HashSet<string> SpecialLiveries = ["GAF", "BGA", "AIB", "CHX", "BPO"];
 
+   /// <summary>Maps an ICAO airline code to its IATA code.</summary>
+   /// <param name="icao">ICAO airline code, e.g. <c>"DLH"</c>.</param>
+   /// <returns>The IATA code, e.g. <c>"LH"</c>, or null for unknown airlines.</returns>
    public static string? ToIata(string? icao) =>
       icao is not null && IcaoToIata.TryGetValue(icao, out var iata) ? iata : null;
 

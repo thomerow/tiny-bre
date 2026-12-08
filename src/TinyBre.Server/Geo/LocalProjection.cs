@@ -12,22 +12,35 @@ namespace TinyBre.Server.Geo;
 /// error versus a proper projection is negligible.
 /// </summary>
 public static class LocalProjection {
-   // EDDW aerodrome reference point (ARP), roughly mid-runway 08/26
+   /// <summary>Latitude of the origin: the EDDW aerodrome reference point (ARP), roughly mid-runway 08/26.</summary>
    public const double OriginLat = 53.0475;
+
+   /// <summary>Longitude of the origin (EDDW ARP).</summary>
    public const double OriginLon = 8.7867;
 
    static readonly double Phi = OriginLat * Math.PI / 180.0;
 
-   // Metres per degree at the origin latitude (WGS84 series expansion)
+   /// <summary>Metres per degree of latitude at the origin (WGS84 series expansion).</summary>
    public static readonly double MetersPerDegLat =
       111132.92 - 559.82 * Math.Cos(2 * Phi) + 1.175 * Math.Cos(4 * Phi) - 0.0023 * Math.Cos(6 * Phi);
 
+   /// <summary>Metres per degree of longitude at the origin latitude (WGS84 series expansion).</summary>
    public static readonly double MetersPerDegLon =
       111412.84 * Math.Cos(Phi) - 93.5 * Math.Cos(3 * Phi) + 0.118 * Math.Cos(5 * Phi);
 
+   /// <summary>Converts WGS84 coordinates into local metres.</summary>
+   /// <returns>Metres east (<c>X</c>) and north (<c>Y</c>) of the origin.</returns>
+   /// <example>
+   /// <code>
+   /// var (x, y) = LocalProjection.ToLocal(53.0475, 8.7867); // (0, 0)
+   /// </code>
+   /// </example>
    public static (double X, double Y) ToLocal(double lat, double lon) =>
       ((lon - OriginLon) * MetersPerDegLon, (lat - OriginLat) * MetersPerDegLat);
 
+   /// <summary>Converts local metres back into WGS84 coordinates; the inverse of <see cref="ToLocal"/>.</summary>
+   /// <param name="x">Metres east of the origin.</param>
+   /// <param name="y">Metres north of the origin.</param>
    public static (double Lat, double Lon) ToWgs84(double x, double y) =>
       (OriginLat + y / MetersPerDegLat, OriginLon + x / MetersPerDegLon);
 }

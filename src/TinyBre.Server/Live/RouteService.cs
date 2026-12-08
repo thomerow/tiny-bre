@@ -23,6 +23,12 @@ public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> 
    readonly ConcurrentDictionary<string, byte> _pending = new();
    readonly Channel<string> _queue = Channel.CreateUnbounded<string>();
 
+   /// <summary>
+   /// Returns the cached route of a callsign without waiting. A missing or expired entry is
+   /// queued for a background lookup, so the route shows up in a later snapshot.
+   /// </summary>
+   /// <param name="callsign">Airline callsign, e.g. <c>"DLH5YA"</c>; registrations are ignored.</param>
+   /// <returns>The cached route (possibly stale), or null if none is known yet.</returns>
    public RouteInfo? Get(string? callsign) {
       if (callsign is null || Airlines.SplitCallsign(callsign) is null) return null;
       if (_cache.TryGetValue(callsign, out var hit)) {
@@ -33,6 +39,7 @@ public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> 
       return hit.Route;
    }
 
+   /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
       await foreach (var callsign in _queue.Reader.ReadAllAsync(ct)) {

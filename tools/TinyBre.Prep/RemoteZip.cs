@@ -14,14 +14,33 @@ namespace TinyBre.Prep;
 /// downloading the whole archive. Handles Bremen's "zip inside a zip" case as long
 /// as the inner zip is stored uncompressed (method 0).
 /// </summary>
+/// <example>
+/// <code>
+/// var zip = new RemoteZip(http, Lod2.Url);
+/// await zip.OpenAsync();
+/// var entry = zip.Entries.First(e => e.Name.EndsWith("/LoD2_32_486_5878_2_HB.gml"));
+/// var bytes = await zip.ReadEntryAsync(entry);
+/// </code>
+/// </example>
 public sealed class RemoteZip(HttpClient http, string url) {
+   /// <summary>A file in the archive, from its central directory record.</summary>
+   /// <param name="Name">Path inside the archive.</param>
+   /// <param name="Method">Compression method: 0 = stored, 8 = deflate.</param>
+   /// <param name="CompressedSize">Size of the stored data in bytes.</param>
+   /// <param name="Size">Uncompressed size in bytes.</param>
+   /// <param name="LocalHeaderOffset">Offset of the local file header, relative to the start of the (inner) zip.</param>
    public record Entry(string Name, int Method, long CompressedSize, long Size, long LocalHeaderOffset);
 
    long _base;                       // offset of the (inner) zip within the remote file
    List<Entry> _entries = [];
 
+   /// <summary>The files of the archive; empty until <see cref="OpenAsync"/> has run.</summary>
    public IReadOnlyList<Entry> Entries => _entries;
 
+   /// <summary>
+   /// Reads the central directory from the end of the remote file. If the archive consists of a
+   /// single stored ZIP, the directory of that inner ZIP is read instead.
+   /// </summary>
    public async Task OpenAsync() {
       var total = await LengthAsync();
       var (entries, _) = await ReadCentralDirectoryAsync(0, total);
@@ -34,6 +53,10 @@ public sealed class RemoteZip(HttpClient http, string url) {
       } else _entries = entries;
    }
 
+   /// <summary>Downloads and decompresses one entry.</summary>
+   /// <returns>The uncompressed content.</returns>
+   /// <exception cref="NotSupportedException">The entry uses a compression method other than stored or deflate.</exception>
+   /// <exception cref="InvalidDataException">The local file header is missing.</exception>
    public async Task<byte[]> ReadEntryAsync(Entry e) {
       var start = await DataOffsetAsync(_base, e);
       var raw = await RangeAsync(start, e.CompressedSize);

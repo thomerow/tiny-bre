@@ -9,7 +9,12 @@ using System.Xml;
 
 namespace TinyBre.Prep;
 
+/// <summary>
+/// Turns the LoD2 CityGML buildings of the State of Bremen that lie in the model area into one
+/// compact indexed mesh for the frontend.
+/// </summary>
 public static partial class Lod2 {
+   /// <summary>The state-wide LoD2 archive (about 400 MB); only the needed tiles are read from it.</summary>
    public const string Url = "https://gdi2.geo.bremen.de/inspire/download/LoD/data/LOD2_CITYGML_HB.zip";
 
    /// <summary>Tile names (2 km grid, UTM km of the south-west corner) intersecting the model extent.</summary>
@@ -43,9 +48,17 @@ public static partial class Lod2 {
       return paths;
    }
 
+   /// <summary>Summary of a <see cref="Build"/> run.</summary>
+   /// <param name="VertexCount">Vertices written to buildings.bin.</param>
+   /// <param name="IndexCount">Triangle indices written to buildings.bin.</param>
+   /// <param name="Buildings">Number of buildings converted.</param>
+   /// <param name="Footprints">Ground footprints of the buildings, used to skip OSM buildings that LoD2 already covers.</param>
    public record Result(int VertexCount, int IndexCount, int Buildings, List<List<P2>> Footprints);
 
-   // Colour categories for the frontend; bit 0 = roof surface
+   /// <summary>
+   /// Colour categories for the frontend, by index. Each vertex stores <c>index · 2 + roof</c>,
+   /// where roof is 1 for roof surfaces.
+   /// </summary>
    public static readonly string[] Categories = ["residential", "small", "work", "public", "transport", "unknown"];
 
    static int Category(string? function) {
@@ -194,6 +207,10 @@ public static partial class Lod2 {
 
    static short Q(double v) => (short)Math.Clamp(Math.Round(v * 10), short.MinValue, short.MaxValue);
 
+   /// <summary>
+   /// Diagnostic for the <c>lod2-inspect</c> command: prints the tiles of the model area and the
+   /// most frequent XML elements and building functions of the first tile.
+   /// </summary>
    public static async Task InspectAsync(HttpClient http, string cache) {
       Console.WriteLine("Tiles: " + string.Join(", ", TilesForArea()));
       var paths = await FetchTilesAsync(http, cache);

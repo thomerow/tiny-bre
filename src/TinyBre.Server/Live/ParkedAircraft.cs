@@ -30,6 +30,7 @@ public sealed class ParkedAircraft {
    readonly string _file;
    readonly ILogger<ParkedAircraft> _log;
 
+   /// <summary>Creates the store and restores the parked aircraft from <c>App_Data/parked.json</c>.</summary>
    public ParkedAircraft(IHostEnvironment env, ILogger<ParkedAircraft> log) {
       _log = log;
       _file = Path.Combine(env.ContentRootPath, "App_Data", "parked.json");
@@ -77,6 +78,7 @@ public sealed class ParkedAircraft {
       if (changed) Save();
    }
 
+   /// <summary>Returns the aircraft currently kept as parked.</summary>
    public IReadOnlyList<AircraftDto> Snapshot() {
       lock (_lock) return [.. _parked.Values];
    }
