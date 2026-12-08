@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
+    <Description>Tiny BRE: a comic-style live miniature of Bremen Airport in the browser. Serves the three.js frontend and merges live aircraft, flight board, weather and tram data.</Description>
+    <Version>0.1.0</Version>
+    <Authors>Thorsten Kummerow</Authors>
+    <Copyright>Copyright (c) 2026 Thorsten Kummerow</Copyright>
+    <RepositoryUrl>https://github.com/thomerow/tiny-bre</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <!-- Also reports public members without XML doc comments (CS1591) -->

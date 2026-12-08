@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <Description>Data preparation for Tiny BRE: turns OpenStreetMap and Bremen LoD2 building data into the static geodata of the frontend.</Description>
+    <Version>0.1.0</Version>
+    <Authors>Thorsten Kummerow</Authors>
+    <Copyright>Copyright (c) 2026 Thorsten Kummerow</Copyright>
+    <RepositoryUrl>https://github.com/thomerow/tiny-bre</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,7 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- gleiche lokale Projektion wie der Server -->
+    <!-- same local projection as the server -->
     <Compile Include="..\..\src\TinyBre.Server\Geo\LocalProjection.cs" Link="Shared\LocalProjection.cs" />
   </ItemGroup>
 
