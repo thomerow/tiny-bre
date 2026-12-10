@@ -16,8 +16,8 @@ namespace TinyBre.Server.Live;
 /// Lookups run in the background; results are cached for hours.
 /// </summary>
 public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> log) : BackgroundService {
-   static readonly TimeSpan s_hitTtl = TimeSpan.FromHours(6);
-   static readonly TimeSpan s_missTtl = TimeSpan.FromHours(1);
+   static readonly TimeSpan HitTtl = TimeSpan.FromHours(6);
+   static readonly TimeSpan MissTtl = TimeSpan.FromHours(1);
 
    readonly ConcurrentDictionary<string, (RouteInfo? Route, DateTimeOffset At)> m_cache = new();
    readonly ConcurrentDictionary<string, byte> m_pending = new();
@@ -32,7 +32,7 @@ public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> 
    public RouteInfo? Get(string? callsign) {
       if (callsign is null || Airlines.SplitCallsign(callsign) is null) return null;
       if (m_cache.TryGetValue(callsign, out var hit)) {
-         var ttl = hit.Route is null ? s_missTtl : s_hitTtl;
+         var ttl = hit.Route is null ? MissTtl : HitTtl;
          if (DateTimeOffset.UtcNow - hit.At < ttl) return hit.Route;
       }
       if (m_pending.TryAdd(callsign, 0)) m_queue.Writer.TryWrite(callsign);

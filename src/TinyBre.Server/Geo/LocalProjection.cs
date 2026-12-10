@@ -18,15 +18,15 @@ public static class LocalProjection {
    /// <summary>Longitude of the origin (EDDW ARP).</summary>
    public const double OriginLon = 8.7867;
 
-   static readonly double s_phi = OriginLat * Math.PI / 180.0;
+   static readonly double Phi = OriginLat * Math.PI / 180.0;
 
    /// <summary>Metres per degree of latitude at the origin (WGS84 series expansion).</summary>
    public static readonly double MetersPerDegLat =
-      111132.92 - 559.82 * Math.Cos(2 * s_phi) + 1.175 * Math.Cos(4 * s_phi) - 0.0023 * Math.Cos(6 * s_phi);
+      111132.92 - 559.82 * Math.Cos(2 * Phi) + 1.175 * Math.Cos(4 * Phi) - 0.0023 * Math.Cos(6 * Phi);
 
    /// <summary>Metres per degree of longitude at the origin latitude (WGS84 series expansion).</summary>
    public static readonly double MetersPerDegLon =
-      111412.84 * Math.Cos(s_phi) - 93.5 * Math.Cos(3 * s_phi) + 0.118 * Math.Cos(5 * s_phi);
+      111412.84 * Math.Cos(Phi) - 93.5 * Math.Cos(3 * Phi) + 0.118 * Math.Cos(5 * Phi);
 
    /// <summary>Converts WGS84 coordinates into local metres.</summary>
    /// <returns>Metres east (<c>X</c>) and north (<c>Y</c>) of the origin.</returns>

@@ -12,17 +12,17 @@ namespace TinyBre.Server.Live;
 /// Keeps aircraft that stopped transmitting while standing on the airport ("stand-place"):
 /// most transponders are switched off at the stand, so without this the apron would look empty.
 /// A parked aircraft is dropped when it shows up in the feed again, when another aircraft
-/// rolls onto its spot, or after <see cref="s_maxAge"/>. The list survives server restarts.
+/// rolls onto its spot, or after <see cref="MaxAge"/>. The list survives server restarts.
 /// </summary>
 public sealed class ParkedAircraft {
-   static readonly TimeSpan s_maxAge = TimeSpan.FromHours(36);
+   static readonly TimeSpan MaxAge = TimeSpan.FromHours(36);
    const double MaxParkSpeedKt = 8;     // slower than this when last seen → treat as parked
    const double SpotRadiusM = 35;       // another aircraft this close takes over the spot
 
    // Airport area in local metres (apron, maintenance and Airbus areas, runway)
    static bool OnAirport(double[] p) => p[0] is > -2000 and < 2500 && p[1] is > -600 and < 1200;
 
-   static readonly JsonSerializerOptions s_json = new(JsonSerializerDefaults.Web);
+   static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
    readonly Lock m_lock = new();
    readonly Dictionary<string, AircraftDto> m_lastSeen = [];   // hex → latest live state
@@ -68,7 +68,7 @@ public sealed class ParkedAircraft {
          foreach (var (hex, p) in m_parked.ToList()) {
             var back = present.Contains(hex);
             var taken = !back && live.Any(a => a.Ground && Distance(a.Pos, p.Pos) < SpotRadiusM);
-            var expired = now - p.ParkedSince > s_maxAge.TotalMilliseconds;
+            var expired = now - p.ParkedSince > MaxAge.TotalMilliseconds;
             if (back || taken || expired) {
                m_parked.Remove(hex);
                changed = true;
@@ -88,7 +88,7 @@ public sealed class ParkedAircraft {
    void Load() {
       try {
          if (!File.Exists(m_file)) return;
-         var list = JsonSerializer.Deserialize<List<AircraftDto>>(File.ReadAllText(m_file), s_json) ?? [];
+         var list = JsonSerializer.Deserialize<List<AircraftDto>>(File.ReadAllText(m_file), Json) ?? [];
          foreach (var a in list) m_parked[a.Hex] = a;
          m_log.LogInformation("Restored {Count} parked aircraft", list.Count);
       } catch (Exception ex) {
@@ -102,7 +102,7 @@ public sealed class ParkedAircraft {
          lock (m_lock) list = [.. m_parked.Values];
          Directory.CreateDirectory(Path.GetDirectoryName(m_file)!);
          var tmp = m_file + ".tmp";
-         File.WriteAllText(tmp, JsonSerializer.Serialize(list, s_json));
+         File.WriteAllText(tmp, JsonSerializer.Serialize(list, Json));
          File.Move(tmp, m_file, overwrite: true);
       } catch (Exception ex) {
          m_log.LogWarning(ex, "Could not write {File}", m_file);

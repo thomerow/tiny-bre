@@ -22,9 +22,9 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
    // trip id → headsign and line colours (static for a trip); ids carry the date, so they expire
    readonly Dictionary<string, (TripInfo Info, DateTimeOffset Seen)> m_tripInfo = [];
    record TripInfo(string? Headsign, string? Color, string? TextColor);
-   static readonly TimeSpan s_interval = TimeSpan.FromMinutes(1);
-   static readonly TimeSpan s_before = TimeSpan.FromMinutes(10); // earlier segments: trams at stops, the cars behind the head
-   static readonly TimeSpan s_after = TimeSpan.FromMinutes(30);
+   static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+   static readonly TimeSpan Before = TimeSpan.FromMinutes(10); // earlier segments: trams at stops, the cars behind the head
+   static readonly TimeSpan After = TimeSpan.FromMinutes(30);
 
    // Model extent (local metres, see data/airport.json) plus a margin for trams about to enter
    const double MinX = -2600 - 400, MinY = -1800 - 400, MaxX = 2800 + 400, MaxY = 1700 + 400;
@@ -35,12 +35,12 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
       var (minLat, minLon) = LocalProjection.ToWgs84(MinX, MinY);
       var (maxLat, maxLon) = LocalProjection.ToWgs84(MaxX, MaxY);
       string F(double v) => v.ToString("0.#####", CultureInfo.InvariantCulture);
-      using var timer = new PeriodicTimer(s_interval);
+      using var timer = new PeriodicTimer(Interval);
       do {
          try {
             var now = DateTimeOffset.UtcNow;
             var url = $"{Url}?zoom=18&min={F(minLat)},{F(minLon)}&max={F(maxLat)},{F(maxLon)}" +
-                     $"&startTime={(now - s_before):yyyy-MM-ddTHH:mm:ssZ}&endTime={(now + s_after):yyyy-MM-ddTHH:mm:ssZ}";
+                     $"&startTime={(now - Before):yyyy-MM-ddTHH:mm:ssZ}&endTime={(now + After):yyyy-MM-ddTHH:mm:ssZ}";
             using var doc = JsonDocument.Parse(await client.GetStringAsync(url, ct));
             var trips = Parse(doc.RootElement);
             await LookUpTrips(client, trips, now, ct);

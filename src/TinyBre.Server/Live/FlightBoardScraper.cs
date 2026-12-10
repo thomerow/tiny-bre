@@ -17,7 +17,7 @@ namespace TinyBre.Server.Live;
 /// </summary>
 public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveState state, IConfiguration config, ILogger<FlightBoardScraper> log) : BackgroundService {
    const string Url = "https://www.bremen-airport.com/fluginfo/fluege/tagesflugplan";
-   static readonly TimeSpan s_interval = TimeSpan.FromMinutes(3);
+   static readonly TimeSpan Interval = TimeSpan.FromMinutes(3);
 
    /// <summary>
    /// User-Agent of the flight board requests only (all other upstream requests use the one set up
@@ -41,7 +41,7 @@ public sealed partial class FlightBoardScraper(IHttpClientFactory http, LiveStat
       var userAgent = string.IsNullOrEmpty(contact)
          ? UserAgent.Replace("; {contact}", "")
          : UserAgent.Replace("{contact}", contact);
-      using var timer = new PeriodicTimer(s_interval);
+      using var timer = new PeriodicTimer(Interval);
       do {
          try {
             // a User-Agent on the request replaces the client's default one

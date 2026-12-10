@@ -16,9 +16,9 @@ namespace TinyBre.Server.Live;
 /// </summary>
 public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ParkedAircraft parked, ILogger<AdsbPoller> log) : BackgroundService {
    const int RadiusNm = 30;
-   static readonly TimeSpan s_interval = TimeSpan.FromSeconds(2);
+   static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
 
-   static readonly (string Name, string Url, string ListProperty)[] s_sources =
+   static readonly (string Name, string Url, string ListProperty)[] Sources =
    [
       ("adsb.fi", FormattableString.Invariant($"https://opendata.adsb.fi/api/v2/lat/{LocalProjection.OriginLat}/lon/{LocalProjection.OriginLon}/dist/{RadiusNm}"), "aircraft"),
       ("adsb.lol", FormattableString.Invariant($"https://api.adsb.lol/v2/lat/{LocalProjection.OriginLat}/lon/{LocalProjection.OriginLon}/dist/{RadiusNm}"), "ac"),
@@ -30,14 +30,14 @@ public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ParkedA
    /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
-      using var timer = new PeriodicTimer(s_interval);
+      using var timer = new PeriodicTimer(Interval);
       do {
          // After a primary outage, switch back after 2 minutes
          if (m_preferred != 0 && DateTimeOffset.UtcNow >= m_retryPrimaryAt) m_preferred = 0;
 
-         for (var attempt = 0; attempt < s_sources.Length; attempt++) {
-            var idx = (m_preferred + attempt) % s_sources.Length;
-            var src = s_sources[idx];
+         for (var attempt = 0; attempt < Sources.Length; attempt++) {
+            var idx = (m_preferred + attempt) % Sources.Length;
+            var src = Sources[idx];
             try {
                using var resp = await client.GetAsync(src.Url, ct);
                resp.EnsureSuccessStatusCode();
