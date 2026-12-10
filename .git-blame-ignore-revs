@@ -5,3 +5,6 @@
 
 # Braces around multi-line control statement bodies
 920c49fe9da7da9f9a78f4ee097ca1d7e8f3972c
+
+# Scope prefixes for non-public fields (mechanical renames)
+8e1f1f32e7a378d355376fce0f0e1f881d88f47f
