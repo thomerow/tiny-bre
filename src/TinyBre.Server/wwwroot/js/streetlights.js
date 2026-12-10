@@ -460,22 +460,33 @@ export function makeGlowMaterial() {
 }
 
 /**
- * White radial gradient texture for glows and light pools; the colour comes from the material.
- * @param {Array<[number, number]>} stops [offset 0…1, alpha] pairs from the centre outwards.
- * @returns {THREE.CanvasTexture}
+ * Radial gradient texture for glows, light pools and shadow blobs; by default white, so the colour
+ * comes from the material. Computed directly instead of drawn on a 2D canvas: Safari's fingerprinting
+ * protection adds noise to canvas pixels, which shows as coloured speckles once the alpha is unpremultiplied.
+ * @param {Array<[number, number]>} stops [offset 0…1, alpha] pairs from the centre outwards, offsets ascending.
+ * @param {[number, number, number]} [rgb] sRGB colour (0…255) of the texels.
+ * @returns {THREE.DataTexture}
  * @example
  * const pool = radialTexture([[0, 0.9], [0.5, 0.4], [1, 0]]);
  */
-export function radialTexture(stops) {
-   const c = document.createElement('canvas');
-   c.width = c.height = 128;
-   const g = c.getContext('2d');
-   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-   for (const [t, a] of stops) grad.addColorStop(t, `rgba(255,255,255,${a})`);
-   g.fillStyle = grad;
-   g.fillRect(0, 0, 128, 128);
-   const tex = new THREE.CanvasTexture(c);
+export function radialTexture(stops, rgb = [255, 255, 255]) {
+   const N = 128, data = new Uint8Array(N * N * 4);
+   for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+         const t = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2);
+         let i = 1;
+         while (i < stops.length - 1 && stops[i][0] < t) i++;
+         const [t0, a0] = stops[i - 1], [t1, a1] = stops[i];
+         const a = a0 + (a1 - a0) * THREE.MathUtils.clamp((t - t0) / (t1 - t0 || 1), 0, 1);
+         data.set([...rgb, Math.round(a * 255)], 4 * (y * N + x));
+      }
+   }
+   const tex = new THREE.DataTexture(data, N, N);
    tex.colorSpace = THREE.SRGBColorSpace;
+   tex.magFilter = THREE.LinearFilter;
+   tex.minFilter = THREE.LinearMipmapLinearFilter;
+   tex.generateMipmaps = true;
+   tex.needsUpdate = true;
    return tex;
 }
 

@@ -41,7 +41,7 @@ export class Traffic {
       this.onSelect = null;
       this.stands = [];
 
-      const blobTex = makeBlobTexture();
+      const blobTex = radialTexture([[0, 0.9], [1, 0]], [40, 30, 50]);
       this.blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: 0.5 });
       this.blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       this.lightMaterial = makeLightMaterial();
@@ -309,18 +309,4 @@ export class Traffic {
 
    /** @returns {object|undefined} The tracked aircraft with model and latest data, if any. */
    get(hex) { return this.planes.get(hex); }
-}
-
-function makeBlobTexture() {
-   const c = document.createElement('canvas');
-   c.width = c.height = 64;
-   const g = c.getContext('2d');
-   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-   grad.addColorStop(0, 'rgba(40,30,50,0.9)');
-   grad.addColorStop(1, 'rgba(40,30,50,0)');
-   g.fillStyle = grad;
-   g.fillRect(0, 0, 64, 64);
-   const tex = new THREE.CanvasTexture(c);
-   tex.colorSpace = THREE.SRGBColorSpace; // the canvas colours are sRGB; read as linear they brighten
-   return tex;
 }
