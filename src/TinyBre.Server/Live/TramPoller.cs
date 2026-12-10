@@ -20,11 +20,11 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
    const int MaxTripLookups = 10; // per poll: new trips appear only a few per minute
 
    // trip id → headsign and line colours (static for a trip); ids carry the date, so they expire
-   readonly Dictionary<string, (TripInfo Info, DateTimeOffset Seen)> _tripInfo = [];
+   readonly Dictionary<string, (TripInfo Info, DateTimeOffset Seen)> m_tripInfo = [];
    record TripInfo(string? Headsign, string? Color, string? TextColor);
-   static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
-   static readonly TimeSpan Before = TimeSpan.FromMinutes(10); // earlier segments: trams at stops, the cars behind the head
-   static readonly TimeSpan After = TimeSpan.FromMinutes(30);
+   static readonly TimeSpan s_interval = TimeSpan.FromMinutes(1);
+   static readonly TimeSpan s_before = TimeSpan.FromMinutes(10); // earlier segments: trams at stops, the cars behind the head
+   static readonly TimeSpan s_after = TimeSpan.FromMinutes(30);
 
    // Model extent (local metres, see data/airport.json) plus a margin for trams about to enter
    const double MinX = -2600 - 400, MinY = -1800 - 400, MaxX = 2800 + 400, MaxY = 1700 + 400;
@@ -35,16 +35,16 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
       var (minLat, minLon) = LocalProjection.ToWgs84(MinX, MinY);
       var (maxLat, maxLon) = LocalProjection.ToWgs84(MaxX, MaxY);
       string F(double v) => v.ToString("0.#####", CultureInfo.InvariantCulture);
-      using var timer = new PeriodicTimer(Interval);
+      using var timer = new PeriodicTimer(s_interval);
       do {
          try {
             var now = DateTimeOffset.UtcNow;
             var url = $"{Url}?zoom=18&min={F(minLat)},{F(minLon)}&max={F(maxLat)},{F(maxLon)}" +
-                     $"&startTime={(now - Before):yyyy-MM-ddTHH:mm:ssZ}&endTime={(now + After):yyyy-MM-ddTHH:mm:ssZ}";
+                     $"&startTime={(now - s_before):yyyy-MM-ddTHH:mm:ssZ}&endTime={(now + s_after):yyyy-MM-ddTHH:mm:ssZ}";
             using var doc = JsonDocument.Parse(await client.GetStringAsync(url, ct));
             var trips = Parse(doc.RootElement);
             await LookUpTrips(client, trips, now, ct);
-            state.SetTrams(trips.Select(t => _tripInfo.TryGetValue(t.Id, out var i)
+            state.SetTrams(trips.Select(t => m_tripInfo.TryGetValue(t.Id, out var i)
                ? t with { Headsign = i.Info.Headsign, Color = i.Info.Color, TextColor = i.Info.TextColor } : t).ToList());
          } catch (Exception ex) when (!ct.IsCancellationRequested) {
             log.LogWarning(ex, "Trams could not be loaded");
@@ -55,20 +55,20 @@ public sealed class TramPoller(IHttpClientFactory http, LiveState state, ILogger
    async Task LookUpTrips(HttpClient client, List<TramTrip> trips, DateTimeOffset now, CancellationToken ct) {
       var lookups = 0;
       foreach (var trip in trips) {
-         if (_tripInfo.TryGetValue(trip.Id, out var known)) { _tripInfo[trip.Id] = known with { Seen = now }; continue; }
+         if (m_tripInfo.TryGetValue(trip.Id, out var known)) { m_tripInfo[trip.Id] = known with { Seen = now }; continue; }
          if (lookups++ >= MaxTripLookups) continue;
          try {
             using var doc = JsonDocument.Parse(await client.GetStringAsync($"{TripUrl}?tripId={Uri.EscapeDataString(trip.Id)}", ct));
             var leg = doc.RootElement.GetProperty("legs").EnumerateArray().FirstOrDefault();
             if (leg.ValueKind != JsonValueKind.Object) continue;
             string? Color(string n) => Str(leg, n) is { Length: 6 } c ? "#" + c : null;
-            _tripInfo[trip.Id] = (new TripInfo(Str(leg, "headsign"), Color("routeColor"), Color("routeTextColor")), now);
+            m_tripInfo[trip.Id] = (new TripInfo(Str(leg, "headsign"), Color("routeColor"), Color("routeTextColor")), now);
          } catch (Exception ex) when (!ct.IsCancellationRequested) {
             log.LogDebug(ex, "Tram trip {Trip} could not be looked up", trip.Id);
          }
       }
-      foreach (var id in _tripInfo.Where(kv => now - kv.Value.Seen > TimeSpan.FromHours(6)).Select(kv => kv.Key).ToList()) {
-         _tripInfo.Remove(id);
+      foreach (var id in m_tripInfo.Where(kv => now - kv.Value.Seen > TimeSpan.FromHours(6)).Select(kv => kv.Key).ToList()) {
+         m_tripInfo.Remove(id);
       }
    }
 

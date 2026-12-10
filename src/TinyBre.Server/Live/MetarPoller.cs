@@ -13,12 +13,12 @@ namespace TinyBre.Server.Live;
 /// </summary>
 public sealed class MetarPoller(IHttpClientFactory http, LiveState state, ILogger<MetarPoller> log) : BackgroundService {
    const string Url = "https://aviationweather.gov/api/data/metar?ids=EDDW&format=json";
-   static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+   static readonly TimeSpan s_interval = TimeSpan.FromMinutes(5);
 
    /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
-      using var timer = new PeriodicTimer(Interval);
+      using var timer = new PeriodicTimer(s_interval);
       do {
          try {
             using var doc = JsonDocument.Parse(await client.GetStringAsync(Url, ct));

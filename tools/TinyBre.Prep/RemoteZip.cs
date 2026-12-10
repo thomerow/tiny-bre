@@ -31,11 +31,11 @@ public sealed class RemoteZip(HttpClient http, string url) {
    /// <param name="LocalHeaderOffset">Offset of the local file header, relative to the start of the (inner) zip.</param>
    public record Entry(string Name, int Method, long CompressedSize, long Size, long LocalHeaderOffset);
 
-   long _base;                       // offset of the (inner) zip within the remote file
-   List<Entry> _entries = [];
+   long m_base;                       // offset of the (inner) zip within the remote file
+   List<Entry> m_entries = [];
 
    /// <summary>The files of the archive; empty until <see cref="OpenAsync"/> has run.</summary>
-   public IReadOnlyList<Entry> Entries => _entries;
+   public IReadOnlyList<Entry> Entries => m_entries;
 
    /// <summary>
    /// Reads the central directory from the end of the remote file. If the archive consists of a
@@ -48,10 +48,10 @@ public sealed class RemoteZip(HttpClient http, string url) {
       // Zip in zip: exactly one stored *.zip entry → read its central directory
       if (entries.Count == 1 && entries[0].Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && entries[0].Method == 0) {
          var dataStart = await DataOffsetAsync(0, entries[0]);
-         (_entries, _) = await ReadCentralDirectoryAsync(dataStart, entries[0].Size);
-         _base = dataStart;
+         (m_entries, _) = await ReadCentralDirectoryAsync(dataStart, entries[0].Size);
+         m_base = dataStart;
       } else {
-         _entries = entries;
+         m_entries = entries;
       }
    }
 
@@ -60,7 +60,7 @@ public sealed class RemoteZip(HttpClient http, string url) {
    /// <exception cref="NotSupportedException">The entry uses a compression method other than stored or deflate.</exception>
    /// <exception cref="InvalidDataException">The local file header is missing.</exception>
    public async Task<byte[]> ReadEntryAsync(Entry e) {
-      var start = await DataOffsetAsync(_base, e);
+      var start = await DataOffsetAsync(m_base, e);
       var raw = await RangeAsync(start, e.CompressedSize);
       if (e.Method == 0) return raw;
       if (e.Method != 8) throw new NotSupportedException($"ZIP method {e.Method}");

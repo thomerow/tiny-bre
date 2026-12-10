@@ -16,28 +16,28 @@ namespace TinyBre.Server.Live;
 /// </summary>
 public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ParkedAircraft parked, ILogger<AdsbPoller> log) : BackgroundService {
    const int RadiusNm = 30;
-   static readonly TimeSpan Interval = TimeSpan.FromSeconds(2);
+   static readonly TimeSpan s_interval = TimeSpan.FromSeconds(2);
 
-   static readonly (string Name, string Url, string ListProperty)[] Sources =
+   static readonly (string Name, string Url, string ListProperty)[] s_sources =
    [
       ("adsb.fi", FormattableString.Invariant($"https://opendata.adsb.fi/api/v2/lat/{LocalProjection.OriginLat}/lon/{LocalProjection.OriginLon}/dist/{RadiusNm}"), "aircraft"),
       ("adsb.lol", FormattableString.Invariant($"https://api.adsb.lol/v2/lat/{LocalProjection.OriginLat}/lon/{LocalProjection.OriginLon}/dist/{RadiusNm}"), "ac"),
    ];
 
-   int _preferred;
-   DateTimeOffset _retryPrimaryAt;
+   int m_preferred;
+   DateTimeOffset m_retryPrimaryAt;
 
    /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
-      using var timer = new PeriodicTimer(Interval);
+      using var timer = new PeriodicTimer(s_interval);
       do {
          // After a primary outage, switch back after 2 minutes
-         if (_preferred != 0 && DateTimeOffset.UtcNow >= _retryPrimaryAt) _preferred = 0;
+         if (m_preferred != 0 && DateTimeOffset.UtcNow >= m_retryPrimaryAt) m_preferred = 0;
 
-         for (var attempt = 0; attempt < Sources.Length; attempt++) {
-            var idx = (_preferred + attempt) % Sources.Length;
-            var src = Sources[idx];
+         for (var attempt = 0; attempt < s_sources.Length; attempt++) {
+            var idx = (m_preferred + attempt) % s_sources.Length;
+            var src = s_sources[idx];
             try {
                using var resp = await client.GetAsync(src.Url, ct);
                resp.EnsureSuccessStatusCode();
@@ -46,10 +46,10 @@ public sealed class AdsbPoller(IHttpClientFactory http, LiveState state, ParkedA
                var list = Parse(doc.RootElement, src.ListProperty, src.Name);
                state.SetAircraft(list, src.Name);
                parked.Observe(list);
-               if (idx != _preferred) {
+               if (idx != m_preferred) {
                   log.LogWarning("ADS-B: falling back to {Source}", src.Name);
-                  _preferred = idx;
-                  _retryPrimaryAt = DateTimeOffset.UtcNow.AddMinutes(2);
+                  m_preferred = idx;
+                  m_retryPrimaryAt = DateTimeOffset.UtcNow.AddMinutes(2);
                }
                break;
             } catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) {

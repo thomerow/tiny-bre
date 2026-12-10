@@ -16,12 +16,12 @@ namespace TinyBre.Server.Live;
 /// Lookups run in the background; results are cached for hours.
 /// </summary>
 public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> log) : BackgroundService {
-   static readonly TimeSpan HitTtl = TimeSpan.FromHours(6);
-   static readonly TimeSpan MissTtl = TimeSpan.FromHours(1);
+   static readonly TimeSpan s_hitTtl = TimeSpan.FromHours(6);
+   static readonly TimeSpan s_missTtl = TimeSpan.FromHours(1);
 
-   readonly ConcurrentDictionary<string, (RouteInfo? Route, DateTimeOffset At)> _cache = new();
-   readonly ConcurrentDictionary<string, byte> _pending = new();
-   readonly Channel<string> _queue = Channel.CreateUnbounded<string>();
+   readonly ConcurrentDictionary<string, (RouteInfo? Route, DateTimeOffset At)> m_cache = new();
+   readonly ConcurrentDictionary<string, byte> m_pending = new();
+   readonly Channel<string> m_queue = Channel.CreateUnbounded<string>();
 
    /// <summary>
    /// Returns the cached route of a callsign without waiting. A missing or expired entry is
@@ -31,18 +31,18 @@ public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> 
    /// <returns>The cached route (possibly stale), or null if none is known yet.</returns>
    public RouteInfo? Get(string? callsign) {
       if (callsign is null || Airlines.SplitCallsign(callsign) is null) return null;
-      if (_cache.TryGetValue(callsign, out var hit)) {
-         var ttl = hit.Route is null ? MissTtl : HitTtl;
+      if (m_cache.TryGetValue(callsign, out var hit)) {
+         var ttl = hit.Route is null ? s_missTtl : s_hitTtl;
          if (DateTimeOffset.UtcNow - hit.At < ttl) return hit.Route;
       }
-      if (_pending.TryAdd(callsign, 0)) _queue.Writer.TryWrite(callsign);
+      if (m_pending.TryAdd(callsign, 0)) m_queue.Writer.TryWrite(callsign);
       return hit.Route;
    }
 
    /// <inheritdoc/>
    protected override async Task ExecuteAsync(CancellationToken ct) {
       var client = http.CreateClient("upstream");
-      await foreach (var callsign in _queue.Reader.ReadAllAsync(ct)) {
+      await foreach (var callsign in m_queue.Reader.ReadAllAsync(ct)) {
          RouteInfo? route = null;
          try {
             var url = $"https://vrs-standing-data.adsb.lol/routes/{callsign[..2]}/{callsign}.json";
@@ -58,8 +58,8 @@ public sealed class RouteService(IHttpClientFactory http, ILogger<RouteService> 
          } catch (Exception ex) when (!ct.IsCancellationRequested) {
             log.LogDebug(ex, "Route for {Callsign} unavailable", callsign);
          }
-         _cache[callsign] = (route, DateTimeOffset.UtcNow);
-         _pending.TryRemove(callsign, out _);
+         m_cache[callsign] = (route, DateTimeOffset.UtcNow);
+         m_pending.TryRemove(callsign, out _);
       }
    }
 }

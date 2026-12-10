@@ -11,10 +11,10 @@ namespace TinyBre.Server.Live;
 /// entries and infers the runway in use from traffic.
 /// </summary>
 public sealed class SnapshotBuilder(LiveState state, RouteService routes, ParkedAircraft parked) {
-   static readonly TimeZoneInfo Berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+   static readonly TimeZoneInfo s_berlin = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
-   readonly Lock _lock = new();
-   (string Runway, DateTimeOffset At)? _trafficRunway;
+   readonly Lock m_lock = new();
+   (string Runway, DateTimeOffset At)? m_trafficRunway;
 
    /// <summary>
    /// Builds the snapshot from the current state: corrects altitudes with the QNH, adds routes
@@ -23,7 +23,7 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes, Parked
    public LiveSnapshot Build() {
       var (aircraft, board, weather, status) = state.Read();
       var nowUtc = DateTimeOffset.UtcNow;
-      var nowLocal = TimeZoneInfo.ConvertTime(nowUtc, Berlin);
+      var nowLocal = TimeZoneInfo.ConvertTime(nowUtc, s_berlin);
 
       // ADS-B reports pressure altitude (1013.25 hPa). Correct it to MSL using the METAR QNH
       // (~27 ft per hPa), otherwise aircraft sink below ground in high pressure.
@@ -133,10 +133,10 @@ public sealed class SnapshotBuilder(LiveState state, RouteService routes, Parked
          var h = a.Heading.Value;
          string? rwy = AngleDiff(h, 88) < 25 ? "08" : AngleDiff(h, 268) < 25 ? "26" : null;
          if (rwy is null) continue;
-         lock (_lock) _trafficRunway = (rwy, now);
+         lock (m_lock) m_trafficRunway = (rwy, now);
       }
-      lock (_lock)
-         return _trafficRunway is { } t && now - t.At < TimeSpan.FromMinutes(45) ? t.Runway : null;
+      lock (m_lock)
+         return m_trafficRunway is { } t && now - t.At < TimeSpan.FromMinutes(45) ? t.Runway : null;
    }
 
    static double AngleDiff(double a, double b) {

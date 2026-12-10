@@ -311,7 +311,7 @@ public static class Osm {
    }
 
    // Carriageway width per lane (m) and extra width (shoulders, gutters) for roads
-   static readonly Dictionary<string, (double Lane, double Extra)> LaneWidths = new() {
+   static readonly Dictionary<string, (double Lane, double Extra)> s_laneWidths = new() {
       ["motorway"] = (3.75, 3.0),   // incl. hard shoulder
       ["trunk"] = (3.5, 1.5),
       ["link"] = (3.75, 1.5),
@@ -326,7 +326,7 @@ public static class Osm {
          return v;
       }
       // Roads: from the lane count, so dual carriageways are not drawn as wide as the whole road
-      if (LaneWidths.TryGetValue(kind, out var lw)) {
+      if (s_laneWidths.TryGetValue(kind, out var lw)) {
          var oneway = t.GetValueOrDefault("oneway") is "yes" or "1" or "-1" || kind is "motorway" or "link";
          var lanes = t.TryGetValue("lanes", out var l) && int.TryParse(l.Split(';')[0], out var n) && n is > 0 and < 12
             ? n

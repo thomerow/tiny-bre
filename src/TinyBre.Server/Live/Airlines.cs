@@ -10,7 +10,7 @@ namespace TinyBre.Server.Live;
 /// Covers airlines serving Bremen regularly plus frequent overflights.
 /// </summary>
 public static class Airlines {
-   static readonly Dictionary<string, string> IcaoToIata = new(StringComparer.OrdinalIgnoreCase) {
+   static readonly Dictionary<string, string> s_icaoToIata = new(StringComparer.OrdinalIgnoreCase) {
       ["DLH"] = "LH",
       ["CLH"] = "LH",
       ["LHX"] = "LH",
@@ -70,13 +70,13 @@ public static class Airlines {
    };
 
    // No IATA code, but a dedicated livery
-   static readonly HashSet<string> SpecialLiveries = ["GAF", "BGA", "AIB", "CHX", "BPO"];
+   static readonly HashSet<string> s_specialLiveries = ["GAF", "BGA", "AIB", "CHX", "BPO"];
 
    /// <summary>Maps an ICAO airline code to its IATA code.</summary>
    /// <param name="icao">ICAO airline code, e.g. <c>"DLH"</c>.</param>
    /// <returns>The IATA code, e.g. <c>"LH"</c>, or null for unknown airlines.</returns>
    public static string? ToIata(string? icao) =>
-      icao is not null && IcaoToIata.TryGetValue(icao, out var iata) ? iata : null;
+      icao is not null && s_icaoToIata.TryGetValue(icao, out var iata) ? iata : null;
 
    /// <summary>Splits "DLH5YA" into ("DLH", "5YA"). Returns null for registrations like "DEABC".</summary>
    public static (string Prefix, string Number)? SplitCallsign(string? callsign) {
@@ -94,7 +94,7 @@ public static class Airlines {
       var split = SplitCallsign(callsign);
       if (split is null) return null;
       var prefix = split.Value.Prefix;
-      return IcaoToIata.ContainsKey(prefix) || SpecialLiveries.Contains(prefix) ? prefix : null;
+      return s_icaoToIata.ContainsKey(prefix) || s_specialLiveries.Contains(prefix) ? prefix : null;
    }
 
    /// <summary>"LH 2108" → ("LH", "2108"), leading zeros removed.</summary>
