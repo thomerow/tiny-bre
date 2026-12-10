@@ -262,6 +262,7 @@ const MASK_RES = 2; // metres per mask pixel
 // Where scattered trees must not grow (areas by kind, lines get their width plus a margin)
 const NO_TREE_AREAS = new Set(['water', 'pitch', 'parking', 'apron', 'taxiway', 'runway', 'helipad']);
 const NO_TREE_LINE_MARGIN = 3;
+const MASK_ALPHA_MIN = 16; // mask pixels with at most this alpha (of 255) count as empty
 
 /**
  * Rasterises water, paved and built-up surfaces into a coarse mask (2D canvas) and returns
@@ -299,7 +300,8 @@ function treeMask(data) {
    return (x, y) => {
       const px = Math.floor((x - minX) / MASK_RES), py = Math.floor((maxY - y) / MASK_RES);
       if (px < 0 || py < 0 || px >= w || py >= h) return true;
-      return alpha[(py * w + px) * 4 + 3] > 0;
+      // not > 0: Safari's fingerprinting protection may add a little noise to the read-back pixels
+      return alpha[(py * w + px) * 4 + 3] > MASK_ALPHA_MIN;
    };
 }
 
